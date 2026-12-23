@@ -7,6 +7,7 @@ import sys
 
 def main():
     env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
     migrate_env = env.copy()
     unpooled = migrate_env.get("DATABASE_URL_UNPOOLED", "").strip()
     if unpooled:
