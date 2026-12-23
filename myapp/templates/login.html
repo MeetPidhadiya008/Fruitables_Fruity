@@ -1,0 +1,61 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Fruitables Fresh Market</title>
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css" />
+    <link href="{% static 'css/login.css' %}?v=20261209a" rel="stylesheet">
+</head>
+<body>
+
+<div class="auth-bg-orb orb-1"></div>
+<div class="auth-bg-orb orb-2"></div>
+
+<div class="container">
+    <div class="form-box">
+        <a href="{% url 'index' %}" class="auth-brand">
+            <span class="auth-brand-icon"><i class="fas fa-leaf"></i></span>
+            <span class="auth-brand-text">Fruitables</span>
+        </a>
+        <h2>Welcome Back</h2>
+        <p class="auth-subtitle">Sign in to order fresh organic fruits &amp; veggies in minutes</p>
+
+        {% if error %}
+            <div class="auth-error">{{ error }}</div>
+        {% endif %}
+
+        <form action="{% url 'login' %}" method="post">
+            {% csrf_token %}
+
+            <div class="field-group">
+                <label>Email Address</label>
+                <input type="email" name="email" placeholder="you@example.com" value="{{ email|default:'' }}" required>
+            </div>
+
+            <div class="field-group">
+                <label>Password</label>
+                <input type="password" name="password" placeholder="Enter your password" required>
+            </div>
+
+            <div class="forgot-row">
+                <a href="{% url 'forgot_password' %}">Forgot Password?</a>
+            </div>
+
+            <button type="submit">Login</button>
+
+            <p class="switch">
+                Don't have an account?
+                <a href="{% url 'register' %}">Sign Up</a>
+            </p>
+        </form>
+
+        <a href="{% url 'index' %}" class="back-home-link">
+            <i class="fas fa-arrow-left"></i> Back to Storefront
+        </a>
+    </div>
+</div>
+
+</body>
+</html>

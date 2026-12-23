@@ -1,0 +1,72 @@
+{% load static %}
+<!-- Fruity Virtual Assistant Floating Widget -->
+<div id="fruity-bot-root" class="fruity-bot-root">
+    <button type="button"
+            id="fruity-launcher-btn"
+            class="fruity-launcher-btn shadow-lg"
+            aria-label="Chat with Fruity Assistant"
+            aria-expanded="false"
+            title="Ask Fruity — Fresh Fruits &amp; Order Assistant">
+        <span class="fruity-avatar-orb" aria-hidden="true">🍎</span>
+        <span class="fruity-launcher-text d-none d-sm-inline">Ask Fruity</span>
+        <span class="fruity-online-dot" aria-hidden="true"></span>
+    </button>
+
+    <section id="fruity-chat-panel"
+             class="fruity-chat-panel shadow-lg d-none"
+             role="dialog"
+             aria-modal="false"
+             aria-labelledby="fruity-bot-title">
+        <header class="fruity-panel-header">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                <div class="fruity-header-badge">🍓</div>
+                <div class="min-w-0">
+                    <h6 id="fruity-bot-title" class="mb-0 fw-bold text-white text-truncate">Fruity Assistant</h6>
+                    <small class="fruity-header-sub d-block text-truncate">
+                        <span class="fruity-live-pill"></span> Gujarati • Hindi • English
+                    </small>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-1">
+                <button type="button" id="fruity-reset-btn" class="fruity-icon-btn" title="Start new conversation" aria-label="Reset chat">
+                    <i class="fas fa-redo-alt"></i>
+                </button>
+                <button type="button" id="fruity-close-btn" class="fruity-icon-btn" title="Close chat" aria-label="Close chat">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </header>
+
+        <div id="fruity-lang-bar" class="fruity-lang-bar" role="group" aria-label="Select chatbot language">
+            <button type="button" class="fruity-lang-btn active" data-lang="auto">Auto</button>
+            <button type="button" class="fruity-lang-btn" data-lang="gu">ગુજરાતી</button>
+            <button type="button" class="fruity-lang-btn" data-lang="hi">हिंदी</button>
+            <button type="button" class="fruity-lang-btn" data-lang="en">English</button>
+        </div>
+
+        <div id="fruity-messages" class="fruity-messages" aria-live="polite"></div>
+
+        <div id="fruity-photo-preview" class="fruity-photo-preview d-none">
+            <span class="small text-success fw-semibold text-truncate" id="fruity-photo-name">Photo attached</span>
+            <button type="button" id="fruity-photo-clear" class="btn btn-sm p-0 text-danger border-0 bg-transparent" aria-label="Remove attached photo">
+                <i class="fas fa-times-circle"></i>
+            </button>
+        </div>
+
+        <form id="fruity-chat-form" class="fruity-input-bar" autocomplete="off">
+            <label for="fruity-photo-input" id="fruity-photo-label" class="fruity-attach-btn" title="Attach fruit photo (for complaints)">
+                <i class="fas fa-camera"></i>
+                <input type="file" id="fruity-photo-input" accept=".jpg,.jpeg,.png,.webp,.gif" class="d-none">
+            </label>
+            <input type="text"
+                   id="fruity-input"
+                   class="fruity-text-input"
+                   maxlength="600"
+                   placeholder="Ask price, pincode, order..."
+                   aria-label="Message Fruity assistant">
+            <button type="submit" id="fruity-send-btn" class="fruity-send-btn" aria-label="Send message">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </form>
+    </section>
+</div>

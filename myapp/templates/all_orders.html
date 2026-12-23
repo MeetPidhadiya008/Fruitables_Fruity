@@ -1,0 +1,202 @@
+{% extends "index.html" %}
+{% load static %}
+{% block start %}
+
+<!-- Single Page Header start -->
+<div class="container-fluid page-header py-5">
+    <h1 class="text-center text-white display-6 fw-bold">All Orders</h1>
+    <ol class="breadcrumb justify-content-center mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'profile' %}">Profile</a></li>
+        <li class="breadcrumb-item active text-white">All Orders</li>
+    </ol>
+</div>
+<!-- Single Page Header End -->
+
+<div class="container-fluid py-5">
+    <div class="container py-4">
+        <div class="card shadow-sm border-0 rounded-4 overflow-hidden">
+            <div class="card-header bg-white border-bottom p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h3 class="mb-0 fw-bold text-dark">
+                        <i class="fas fa-box-open me-2 text-primary"></i>Your Complete Order History
+                    </h3>
+                    <small class="text-muted">Showing {{ total_matching }} order{{ total_matching|pluralize }}</small>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{% url 'profile' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                        <i class="fas fa-user me-1"></i>Back to Profile
+                    </a>
+                    <a href="{% url 'refunds' %}" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                        Cancel / Refunds
+                    </a>
+                    <a href="{% url 'shop' %}" class="btn btn-sm btn-primary text-white rounded-pill px-3">
+                        Shop More
+                    </a>
+                </div>
+            </div>
+
+            <div class="card-body p-4">
+                <!-- Filter & Search Bar -->
+                <div class="row g-3 align-items-center mb-4">
+                    <div class="col-lg-7">
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="{% url 'all_orders' %}{% if search_q %}?q={{ search_q|urlencode }}{% endif %}"
+                               class="btn btn-sm rounded-pill px-3 {% if status_filter == 'all' or not status_filter %}btn-primary text-white{% else %}btn-outline-secondary{% endif %}">
+                                All
+                            </a>
+                            <a href="{% url 'all_orders' %}?status=active{% if search_q %}&q={{ search_q|urlencode }}{% endif %}"
+                               class="btn btn-sm rounded-pill px-3 {% if status_filter == 'active' %}btn-primary text-white{% else %}btn-outline-primary{% endif %}">
+                                Active
+                            </a>
+                            <a href="{% url 'all_orders' %}?status=delivered{% if search_q %}&q={{ search_q|urlencode }}{% endif %}"
+                               class="btn btn-sm rounded-pill px-3 {% if status_filter == 'delivered' %}btn-success text-white{% else %}btn-outline-success{% endif %}">
+                                Delivered
+                            </a>
+                            <a href="{% url 'all_orders' %}?status=cancelled{% if search_q %}&q={{ search_q|urlencode }}{% endif %}"
+                               class="btn btn-sm rounded-pill px-3 {% if status_filter == 'cancelled' %}btn-danger text-white{% else %}btn-outline-danger{% endif %}">
+                                Cancelled
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-lg-5">
+                        <form method="get" action="{% url 'all_orders' %}" class="input-group">
+                            {% if status_filter and status_filter != 'all' %}
+                            <input type="hidden" name="status" value="{{ status_filter }}">
+                            {% endif %}
+                            <input type="search" name="q" value="{{ search_q }}" class="form-control"
+                                   placeholder="Search by Order # or Product...">
+                            <button type="submit" class="btn btn-primary text-white px-3">
+                                <i class="fa fa-search"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                {% if orders %}
+                    {% for order in orders %}
+                    <div class="border rounded-4 p-3 p-md-4 mb-3 bg-light">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 pb-2 border-bottom gap-2">
+                            <div>
+                                <span class="fw-bold text-dark fs-5">Order #{{ order.id }}</span>
+                                <span class="text-muted small ms-2">{{ order.created_at|date:"d M Y, h:i A" }}</span>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="badge bg-primary rounded-pill">{{ order.order_status }}</span>
+                                <span class="badge bg-secondary text-dark rounded-pill">{{ order.payment_method }}</span>
+                                <span class="badge rounded-pill {% if order.payment_status == 'Paid' %}bg-success{% elif order.payment_status == 'Cancelled' %}bg-danger{% elif 'COD' in order.payment_status %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                                    {{ order.payment_status }}
+                                </span>
+                                <span class="fw-bold text-primary fs-5">₹{{ order.total_amount }}</span>
+                                <a href="{% url 'track_order' order.id %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                                    <i class="fas fa-map-marker-alt me-1"></i> Track Live
+                                </a>
+                                <a href="{% url 'download_order_pdf' order.id %}" class="btn btn-sm btn-outline-success rounded-pill px-3">
+                                    <i class="fas fa-file-pdf me-1"></i> Download PDF
+                                </a>
+                                {% if order.order_status != 'Delivered' and order.order_status != 'Cancelled' and order.payment_status != 'Cancelled' %}
+                                <a href="{% url 'refunds' %}?order_id={{ order.id }}" class="btn btn-sm btn-outline-danger rounded-pill px-3">
+                                    <i class="fas fa-times-circle me-1"></i> Cancel / Refund
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        {% if order.refund_status %}
+                        <div class="small {% if order.refund_deadline or 'Wallet' in order.refund_status %}text-success{% else %}text-muted{% endif %} fw-semibold mb-2">
+                            <i class="fas fa-undo-alt me-1"></i>{{ order.refund_status }}
+                            {% if order.refund_deadline %}(Expected by {{ order.refund_deadline|date:"d M Y" }}){% endif %}
+                        </div>
+                        {% endif %}
+
+                        <div class="small text-muted mb-2">
+                            <i class="fas fa-map-marker-alt me-1 text-secondary"></i>
+                            {{ order.first_name }} {{ order.last_name }} — {{ order.address }}, {{ order.city }}, {{ order.country }} ({{ order.zipcode }}) | {{ order.mobile }}
+                        </div>
+
+                        {% if order.items.all %}
+                        <div class="table-responsive mt-2">
+                            <table class="table table-sm table-borderless bg-white rounded-3 mb-0">
+                                <thead>
+                                    <tr class="text-muted small border-bottom">
+                                        <th>Item</th>
+                                        <th class="text-center">Pack</th>
+                                        <th class="text-center">Qty</th>
+                                        <th class="text-end">Price</th>
+                                        <th class="text-end">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in order.items.all %}
+                                    <tr>
+                                        <td>
+                                            {% if item.product %}
+                                            <a href="{% url 'shop_detail' %}?new_products={{ item.product.id }}" class="text-dark fw-semibold text-decoration-none">
+                                                {{ item.product_name }}
+                                            </a>
+                                            {% else %}
+                                            {{ item.product_name }}
+                                            {% endif %}
+                                        </td>
+                                        <td class="text-center text-muted small">{{ item.variant_label|default:"1 kg" }}</td>
+                                        <td class="text-center">{{ item.quantity }}</td>
+                                        <td class="text-end">₹{{ item.product_price }}</td>
+                                        <td class="text-end fw-semibold">₹{{ item.total_price }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+
+                    {% if page_obj.paginator.num_pages > 1 %}
+                    <div class="pagination d-flex justify-content-center mt-4 w-100">
+                        <nav aria-label="Orders pagination">
+                            <ul class="pagination d-flex flex-row flex-wrap justify-content-center mb-0">
+                                {% if page_obj.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?{% if query_params %}{{ query_params }}&{% endif %}page=1">&laquo;</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.previous_page_number }}">&lsaquo;</a>
+                                </li>
+                                {% endif %}
+
+                                {% for num in show_page %}
+                                {% if num == page_obj.paginator.ELLIPSIS %}
+                                <li class="page-item disabled"><span class="page-link border-secondary">&hellip;</span></li>
+                                {% else %}
+                                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                                    <a class="page-link {% if page_obj.number == num %}active{% endif %}" href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                                {% endfor %}
+
+                                {% if page_obj.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.next_page_number }}">&rsaquo;</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.paginator.num_pages }}">&raquo;</a>
+                                </li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                    </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                        <h5>No orders found</h5>
+                        <p class="text-muted">Place your first fresh fruit or vegetable order today!</p>
+                        <a href="{% url 'shop' %}" class="btn btn-primary text-white rounded-pill px-4">Start Shopping</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

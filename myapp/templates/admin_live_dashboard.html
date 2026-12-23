@@ -1,0 +1,1072 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="utf-8">
+    <title>Fruitables — Live Order &amp; Power BI Admin Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css">
+    <style>
+        :root,
+        [data-theme="dark"] {
+            --brand-green: #81c408;
+            --brand-amber: #ffb524;
+            --bg-canvas: #07130d;
+            --bg-mesh-1: rgba(129, 196, 8, 0.16);
+            --bg-mesh-2: rgba(16, 185, 129, 0.14);
+            --panel-bg: rgba(15, 31, 23, 0.84);
+            --panel-elevated: rgba(21, 43, 32, 0.92);
+            --panel-border: rgba(167, 243, 208, 0.12);
+            --text-main: #ecfdf5;
+            --text-muted: #94a3b8;
+            --table-hover: rgba(129, 196, 8, 0.08);
+            --table-head-bg: rgba(8, 22, 15, 0.72);
+            --code-bg: rgba(7, 19, 13, 0.9);
+            --code-text: #bef264;
+            --shadow-card: 0 22px 45px -20px rgba(0, 0, 0, 0.75);
+            --input-bg: rgba(9, 22, 16, 0.8);
+            --input-border: rgba(167, 243, 208, 0.18);
+        }
+
+        [data-theme="light"] {
+            --brand-green: #166534;
+            --brand-amber: #b45309;
+            --bg-canvas: #f2f7f0;
+            --bg-mesh-1: rgba(129, 196, 8, 0.16);
+            --bg-mesh-2: rgba(255, 181, 36, 0.14);
+            --panel-bg: rgba(255, 255, 255, 0.94);
+            --panel-elevated: #ffffff;
+            --panel-border: rgba(19, 42, 28, 0.08);
+            --text-main: #132a1c;
+            --text-muted: #52606d;
+            --table-hover: rgba(129, 196, 8, 0.08);
+            --table-head-bg: #f6faf3;
+            --code-bg: #eef5e8;
+            --code-text: #1b4332;
+            --shadow-card: 0 14px 32px -16px rgba(19, 42, 28, 0.12);
+            --input-bg: #ffffff;
+            --input-border: rgba(19, 42, 28, 0.14);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background:
+                radial-gradient(circle at 8% 10%, var(--bg-mesh-1), transparent 36%),
+                radial-gradient(circle at 92% 14%, var(--bg-mesh-2), transparent 36%),
+                var(--bg-canvas);
+            color: var(--text-main);
+            font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            overflow-x: clip;
+            transition: background 0.25s ease;
+        }
+
+        .kpi-card,
+        .panel-card,
+        .donut-center-label,
+        #status-breakdown-box,
+        #payment-breakdown-box {
+            color: var(--text-main);
+            min-width: 0;
+        }
+
+        h1, h2, h3, h4, h5, h6 {
+            font-family: "Outfit", system-ui, sans-serif;
+            letter-spacing: -0.02em;
+            color: var(--text-main);
+        }
+
+        [data-theme="light"] .text-info { color: #0369a1 !important; }
+        [data-theme="light"] .text-warning { color: #b45309 !important; }
+        [data-theme="light"] .text-danger { color: #b91c1c !important; }
+        [data-theme="light"] .btn-outline-success { color: #146c38 !important; border-color: #15803d !important; }
+        [data-theme="light"] .btn-outline-success:hover { background: #15803d !important; color: #ffffff !important; }
+        [data-theme="dark"] .text-danger { color: #f87171 !important; }
+        [data-theme="dark"] .btn-outline-success { color: #4ade80 !important; border-color: #4ade80 !important; }
+        [data-theme="dark"] .btn-outline-success:hover { background: #166534 !important; color: #ffffff !important; }
+        .badge.bg-primary { background-color: #3f7a00 !important; color: #ffffff !important; }
+        .badge.bg-secondary { color: #132a1c !important; }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dash-topbar {
+            background: linear-gradient(125deg, rgba(11, 29, 20, 0.96) 0%, rgba(20, 49, 32, 0.95) 60%, rgba(45, 92, 28, 0.92) 100%);
+            backdrop-filter: blur(20px);
+            color: #ffffff;
+            border-bottom: 2px solid rgba(129, 196, 8, 0.55);
+            box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.65);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .brand-emblem {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #81c408, #ffb524);
+            color: #0b1d14;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            box-shadow: 0 10px 24px -6px rgba(129, 196, 8, 0.55);
+        }
+
+        .live-dot {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #22c55e;
+            box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+            animation: pulseDot 1.6s infinite;
+        }
+        .live-dot.paused {
+            background: #f59e0b;
+            animation: none;
+        }
+        @keyframes pulseDot {
+            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { box-shadow: 0 0 0 9px rgba(34, 197, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+
+        .kpi-card {
+            background: var(--panel-bg);
+            backdrop-filter: blur(18px);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            box-shadow: var(--shadow-card);
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .kpi-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--accent-line, linear-gradient(90deg, #81c408, #22c55e));
+        }
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(129, 196, 8, 0.36);
+        }
+        .kpi-card.kpi-danger::before { --accent-line: linear-gradient(90deg, #ef4444, #f97316); }
+        .kpi-card.kpi-info::before   { --accent-line: linear-gradient(90deg, #06b6d4, #3b82f6); }
+        .kpi-card.kpi-amber::before  { --accent-line: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+        .kpi-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15rem;
+            flex-shrink: 0;
+        }
+
+        .kpi-icon-primary { background: rgba(129, 196, 8, 0.16); color: #81c408; }
+        .kpi-icon-info    { background: rgba(6, 182, 212, 0.16); color: #06b6d4; }
+        .kpi-icon-success { background: rgba(34, 197, 94, 0.16); color: #22c55e; }
+        .kpi-icon-danger  { background: rgba(239, 68, 68, 0.16); color: #ef4444; }
+        .kpi-icon-amber   { background: rgba(245, 158, 11, 0.18); color: #f59e0b; }
+
+        .badge-soft-success {
+            background: #d1fae5;
+            color: #0f5132;
+            border: 1px solid rgba(21, 128, 61, 0.3);
+        }
+        [data-theme="dark"] .badge-soft-success {
+            background: rgba(34, 197, 94, 0.16);
+            color: #4ade80;
+        }
+        .dash-topbar .text-white-50 {
+            color: rgba(255, 255, 255, 0.84) !important;
+        }
+        .badge-live-pill {
+            background: #15803d;
+            color: #ffffff;
+            border: 1px solid rgba(134, 239, 172, 0.45);
+        }
+
+        .kpi-label {
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .kpi-sub {
+            color: var(--text-muted);
+            font-size: 0.78rem;
+        }
+
+        .panel-card {
+            border: 1px solid var(--panel-border);
+            border-radius: 22px;
+            box-shadow: var(--shadow-card);
+            background: var(--panel-bg);
+            backdrop-filter: blur(18px);
+        }
+
+        .panel-header-bar {
+            border-bottom: 1px solid var(--panel-border);
+        }
+
+        .timeline-wrap {
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+            min-height: 175px;
+            padding-top: 12px;
+            max-width: 100%;
+            overflow-x: auto;
+        }
+        .timeline-col {
+            min-width: 50px;
+            flex: 1 0 50px;
+            text-align: center;
+        }
+        .timeline-bars {
+            height: 124px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 5px;
+            border-bottom: 1px solid var(--panel-border);
+            padding-bottom: 5px;
+        }
+        .bar-orders {
+            width: 14px;
+            background: linear-gradient(180deg, #a3e635 0%, #65a30d 100%);
+            border-radius: 6px 6px 0 0;
+            transition: height 0.35s ease;
+            box-shadow: 0 4px 12px -4px rgba(129, 196, 8, 0.55);
+        }
+        .bar-cancelled {
+            width: 14px;
+            background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+            border-radius: 6px 6px 0 0;
+            transition: height 0.35s ease;
+        }
+
+        .table {
+            color: var(--text-main);
+        }
+        .table-sm th {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            background: var(--table-head-bg);
+            border-bottom: 1px solid var(--panel-border);
+            padding-top: 10px;
+            padding-bottom: 10px;
+        }
+        .table-sm td {
+            font-size: 0.85rem;
+            vertical-align: middle;
+            border-color: var(--panel-border);
+            padding-top: 10px;
+            padding-bottom: 10px;
+        }
+        .table-hover > tbody > tr:hover > * {
+            background-color: var(--table-hover);
+            color: var(--text-main);
+        }
+
+        .code-pill {
+            font-family: "JetBrains Mono", Consolas, monospace;
+            font-size: 0.78rem;
+            background: var(--code-bg);
+            border: 1px solid var(--panel-border);
+            padding: 4px 9px;
+            border-radius: 8px;
+            color: var(--code-text);
+        }
+
+        .dash-filter-input {
+            background: var(--input-bg);
+            border: 1px solid var(--input-border);
+            color: var(--text-main);
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 0.82rem;
+            outline: none;
+        }
+        .dash-filter-input:focus {
+            border-color: var(--brand-green);
+        }
+
+        .donut-ring-wrap {
+            width: 120px;
+            height: 120px;
+            position: relative;
+            flex-shrink: 0;
+        }
+        .donut-center-label {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .progress {
+            background: rgba(148, 163, 184, 0.18);
+            border-radius: 999px;
+        }
+        .progress-bar {
+            border-radius: 999px;
+        }
+
+        .text-muted {
+            color: var(--text-muted) !important;
+        }
+    </style>
+</head>
+<body>
+
+<header class="dash-topbar py-3 px-3 px-md-4 mb-4">
+    <div class="container-fluid d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="brand-emblem">
+                <i class="fas fa-chart-line"></i>
+            </div>
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h3 class="mb-0 fw-bold text-white">
+                        Fruitables Live Order &amp; Power BI Monitor
+                    </h3>
+                    <span class="badge badge-live-pill rounded-pill d-inline-flex align-items-center gap-2 px-3 py-2" id="live-status-badge">
+                        <span class="live-dot" id="live-pulse-dot"></span>
+                        <span id="live-status-text">LIVE &bull; 5s</span>
+                    </span>
+                </div>
+                <div class="small text-white-50 mt-1">
+                    Real-time Admin Operations &amp; Power BI Stream &bull; Last synced: <span id="last-sync-time" class="tabular-nums">--</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2" style="min-width: 0; max-width: 100%;">
+            {% if snapshot.powerbi_push_configured %}
+                <span class="badge bg-success rounded-pill px-3 py-2 text-wrap text-start" style="max-width: 100%; white-space: normal; line-height: 1.35;" id="pbi-conn-badge">
+                    <i class="fas fa-bolt me-1"></i> Power BI Push Connected
+                </span>
+            {% else %}
+                <span class="badge bg-warning text-dark rounded-pill px-3 py-2 text-wrap text-start" style="max-width: 100%; white-space: normal; line-height: 1.35;" id="pbi-conn-badge">
+                    <i class="fas fa-plug me-1"></i> Local Event Stream Active (Set POWERBI_PUSH_URL to Stream)
+                </span>
+            {% endif %}
+            <button type="button" id="theme-toggle-btn" class="btn btn-sm btn-outline-light rounded-pill px-3" title="Switch Light/Dark Theme">
+                <i class="fas fa-sun me-1" id="theme-toggle-icon"></i> <span id="theme-toggle-label">Light</span>
+            </button>
+            <button type="button" id="toggle-live-btn" class="btn btn-sm btn-outline-light rounded-pill px-3">
+                Pause Live
+            </button>
+            <button type="button" id="manual-refresh-btn" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold">
+                <i class="fas fa-sync-alt me-1"></i> Refresh
+            </button>
+            <a href="{% url 'admin:index' %}" class="btn btn-sm btn-outline-light rounded-pill px-3">
+                Django Admin
+            </a>
+            <a href="{% url 'index' %}" class="btn btn-sm btn-light rounded-pill px-3 fw-semibold">
+                Storefront
+            </a>
+        </div>
+    </div>
+</header>
+
+<main class="container-fluid px-3 px-md-4 pb-5">
+
+    <!-- 6 KPI Bento Cards -->
+    <section class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="card kpi-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="kpi-label">Total Orders</div>
+                        <div class="fs-2 fw-bold mt-1 tabular-nums" id="kpi-total-orders">{{ snapshot.total_orders }}</div>
+                    </div>
+                    <div class="kpi-icon kpi-icon-primary"><i class="fas fa-shopping-bag"></i></div>
+                </div>
+                <div class="kpi-sub mt-2">Finalized &amp; active orders</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="card kpi-card kpi-info p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="kpi-label">Active Orders</div>
+                        <div class="fs-2 fw-bold text-info mt-1 tabular-nums" id="kpi-active-orders">{{ snapshot.active_orders }}</div>
+                    </div>
+                    <div class="kpi-icon kpi-icon-info"><i class="fas fa-motorcycle"></i></div>
+                </div>
+                <div class="kpi-sub mt-2">Packing / In-Transit</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="card kpi-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="kpi-label">Delivered</div>
+                        <div class="fs-2 fw-bold text-success mt-1 tabular-nums" id="kpi-delivered-orders">{{ snapshot.delivered_orders }}</div>
+                    </div>
+                    <div class="kpi-icon kpi-icon-success"><i class="fas fa-check-circle"></i></div>
+                </div>
+                <div class="kpi-sub mt-2">Completed deliveries</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="card kpi-card kpi-danger p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="kpi-label">Cancelled Orders</div>
+                        <div class="fs-2 fw-bold text-danger mt-1 tabular-nums" id="kpi-cancelled-orders">{{ snapshot.cancelled_orders }}</div>
+                    </div>
+                    <div class="kpi-icon kpi-icon-danger"><i class="fas fa-times-circle"></i></div>
+                </div>
+                <div class="small text-danger mt-2">Cancel rate: <strong id="kpi-cancel-rate" class="tabular-nums">{{ snapshot.cancellation_rate_pct }}%</strong></div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="card kpi-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="kpi-label">Net Revenue</div>
+                        <div class="fs-2 fw-bold text-success mt-1 tabular-nums" id="kpi-net-revenue">₹{{ snapshot.net_revenue }}</div>
+                    </div>
+                    <div class="kpi-icon kpi-icon-success"><i class="fas fa-rupee-sign"></i></div>
+                </div>
+                <div class="kpi-sub mt-2">Excludes cancelled &amp; drafts</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="card kpi-card kpi-amber p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="kpi-label">Cancelled Value</div>
+                        <div class="fs-2 fw-bold text-warning mt-1 tabular-nums" id="kpi-cancelled-amount">₹{{ snapshot.cancelled_amount }}</div>
+                    </div>
+                    <div class="kpi-icon kpi-icon-amber"><i class="fas fa-undo-alt"></i></div>
+                </div>
+                <div class="kpi-sub mt-2">
+                    Wallet refunded: <strong id="kpi-wallet-refunded" class="tabular-nums">₹{{ snapshot.total_wallet_refunded }}</strong>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Visual Charts & Pipeline Row -->
+    <section class="row g-4 mb-4">
+        <div class="col-lg-4">
+            <div class="panel-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-tasks me-2 text-primary"></i>Order Status Pipeline</h6>
+                    <span class="badge badge-soft-success rounded-pill px-3 py-1">Live Ratio</span>
+                </div>
+                <div class="d-flex align-items-center gap-3">
+                    <div class="donut-ring-wrap d-none d-sm-block">
+                        <svg id="status-donut-svg" viewBox="0 0 120 120" width="120" height="120"></svg>
+                        <div class="donut-center-label">
+                            <span class="fw-bold fs-5 tabular-nums" id="donut-total-num">{{ snapshot.total_orders }}</span>
+                            <span class="text-muted" style="font-size: 10px;">ORDERS</span>
+                        </div>
+                    </div>
+                    <div id="status-breakdown-box" class="d-flex flex-column gap-2 flex-grow-1"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="panel-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-credit-card me-2 text-success"></i>Payment Method Breakdown</h6>
+                    <span class="small text-muted tabular-nums" id="gross-rev-pill">Gross: ₹{{ snapshot.gross_revenue }}</span>
+                </div>
+                <div id="payment-breakdown-box" class="d-flex flex-column gap-3"></div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="panel-card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0"><i class="fas fa-chart-bar me-2 text-primary"></i>Hourly Orders vs Cancelled</h6>
+                    <div class="small d-flex gap-1">
+                        <span class="badge rounded-pill" style="background: #166534; color: #ffffff;">Orders</span>
+                        <span class="badge bg-danger rounded-pill">Cancelled</span>
+                    </div>
+                </div>
+                <div id="timeline-chart-box" class="timeline-wrap"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Live Incoming Orders & Cancellations Split Feed -->
+    <section class="row g-4 mb-4">
+        <div class="col-xl-7">
+            <div class="panel-card overflow-hidden h-100">
+                <div class="p-3 px-4 panel-header-bar d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <h6 class="mb-0 fw-bold"><i class="fas fa-stream me-2 text-success"></i>Latest Orders (Live)</h6>
+                        <span class="small text-muted">Most recent 15 finalized orders</span>
+                    </div>
+                    <div class="d-flex gap-2 align-items-center">
+                        <input type="search" id="dash-order-search" class="dash-filter-input" placeholder="Filter # / city / name...">
+                        <select id="dash-status-filter" class="dash-filter-input">
+                            <option value="all">All Status</option>
+                            <option value="Packing">Packing</option>
+                            <option value="Packed">Packed</option>
+                            <option value="Out for Delivery">Out for Delivery</option>
+                            <option value="Delivered">Delivered</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Order</th>
+                                <th>Customer &amp; City</th>
+                                <th>Items</th>
+                                <th>Payment</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th class="pe-3">Created</th>
+                            </tr>
+                        </thead>
+                        <tbody id="live-orders-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-5">
+            <div class="panel-card overflow-hidden h-100" style="border-top: 3px solid #ef4444;">
+                <div class="p-3 px-4 panel-header-bar d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold text-danger"><i class="fas fa-ban me-2"></i>Cancelled Orders &amp; Refunds</h6>
+                    <span class="small text-muted">Updated immediately on cancel</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Order</th>
+                                <th>Customer</th>
+                                <th>Amount</th>
+                                <th>Reason</th>
+                                <th class="pe-3">Refund Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="live-cancellations-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Power BI Live Push Event Stream & Integration Panel -->
+    <section class="row g-4">
+        <div class="col-lg-7">
+            <div class="panel-card overflow-hidden h-100">
+                <div class="p-3 px-4 panel-header-bar d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold"><i class="fas fa-broadcast-tower me-2 text-primary"></i>Power BI Push Event Stream</h6>
+                    <span class="small text-muted">Real-time commit log</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Event</th>
+                                <th>Order #</th>
+                                <th>Delivery</th>
+                                <th>HTTP</th>
+                                <th class="pe-3">Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="live-events-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="panel-card p-4 h-100">
+                <h6 class="fw-bold mb-3"><i class="fas fa-plug me-2 text-success"></i>Power BI Connection &amp; Embed</h6>
+                <div class="small text-muted mb-3">
+                    Connect <strong>Power BI Desktop</strong> via Web Connector using header <span class="code-pill">X-PBI-API-Key</span> and stream real-time push events via <span class="code-pill">POWERBI_PUSH_URL</span>.
+                </div>
+                <ul class="list-unstyled small mb-3 d-flex flex-column gap-2">
+                    <li class="d-flex justify-content-between align-items-center gap-2">
+                        <span><strong>Orders Feed:</strong> <span class="code-pill">/api/admin/powerbi/orders/</span></span>
+                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill py-0 px-2 copy-endpoint-btn" data-path="/api/admin/powerbi/orders/">Copy</button>
+                    </li>
+                    <li class="d-flex justify-content-between align-items-center gap-2">
+                        <span><strong>Order Items Feed:</strong> <span class="code-pill">/api/admin/powerbi/order-items/</span></span>
+                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill py-0 px-2 copy-endpoint-btn" data-path="/api/admin/powerbi/order-items/">Copy</button>
+                    </li>
+                    <li class="d-flex justify-content-between align-items-center gap-2">
+                        <span><strong>Live Summary JSON:</strong> <span class="code-pill">/api/admin/powerbi/summary/</span></span>
+                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill py-0 px-2 copy-endpoint-btn" data-path="/api/admin/powerbi/summary/">Copy</button>
+                    </li>
+                    <li>
+                        <strong>API Key Auth:</strong>
+                        {% if powerbi_api_configured %}
+                            <span class="badge bg-success rounded-pill">Configured</span>
+                        {% else %}
+                            <span class="badge bg-secondary text-dark rounded-pill text-wrap text-start">Set POWERBI_API_KEY env var for external Power BI pull</span>
+                        {% endif %}
+                    </li>
+                </ul>
+
+                {% if powerbi_embed_url %}
+                <div class="ratio ratio-16x9 border rounded-4 overflow-hidden">
+                    <iframe title="Fruitables Power BI Report" src="{{ powerbi_embed_url }}" allowfullscreen="true"></iframe>
+                </div>
+                {% else %}
+                <div class="rounded-4 p-3 small mb-0" style="background: var(--code-bg); border: 1px solid var(--panel-border);">
+                    <strong style="color: var(--brand-green);">Want your Power BI report embedded right here?</strong><br>
+                    <span class="text-muted">Follow <span class="code-pill">POWERBI_DASHBOARD_SETUP.md</span> in the project root and set <span class="code-pill">POWERBI_EMBED_URL</span> to your <span class="code-pill">https://app.powerbi.com/...</span> embed link.</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <!-- Fruity Bot Customer Question Review Queue -->
+    <section class="panel-card p-4 mt-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h6 class="fw-bold mb-0"><i class="fas fa-robot me-2 text-success"></i>Fruity Bot — New / Unanswered Customer Questions</h6>
+                <small class="text-muted">Questions flagged for FAQ promotion or complaint follow-up ({{ bot_review_count }} pending review).</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/admin/myapp/botfaq/" class="btn btn-sm btn-outline-success rounded-pill px-3">Manage FAQs</a>
+                <a href="/admin/myapp/botquestionlog/?needs_review__exact=1" class="btn btn-sm btn-success rounded-pill px-3">Review Queue ({{ bot_review_count }})</a>
+            </div>
+        </div>
+        {% if recent_bot_logs %}
+        <div class="table-responsive">
+            <table class="table table-sm dash-table mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Lang</th>
+                        <th>Intent</th>
+                        <th>Question</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in recent_bot_logs %}
+                    <tr>
+                        <td class="small text-muted">{{ log.created_at|date:"d M H:i" }}</td>
+                        <td><span class="badge bg-secondary text-dark rounded-pill">{{ log.detected_lang }}</span></td>
+                        <td><span class="code-pill">{{ log.intent }}</span></td>
+                        <td class="small">{{ log.question_text|truncatechars:90 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="small text-muted">All customer bot questions have been reviewed cleanly.</div>
+        {% endif %}
+    </section>
+
+</main>
+
+{{ snapshot|json_script:"initial-dashboard-data" }}
+<script>
+(function() {
+    var summaryUrl = "{% url 'powerbi_summary_api' %}";
+    var liveActive = true;
+    var lastSnapshot = null;
+
+    // Theme Switcher (persists cleanly in localStorage)
+    function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        var lbl = document.getElementById("theme-toggle-label");
+        var ico = document.getElementById("theme-toggle-icon");
+        if (lbl) lbl.textContent = theme === "dark" ? "Light" : "Dark";
+        if (ico) ico.className = theme === "dark" ? "fas fa-sun me-1" : "fas fa-moon me-1";
+    }
+    try {
+        var savedTheme = localStorage.getItem("fruitables_dash_theme") || "dark";
+        applyTheme(savedTheme);
+    } catch (e) {}
+
+    var themeBtn = document.getElementById("theme-toggle-btn");
+    if (themeBtn) {
+        themeBtn.addEventListener("click", function() {
+            var cur = document.documentElement.getAttribute("data-theme") || "dark";
+            var next = cur === "dark" ? "light" : "dark";
+            applyTheme(next);
+            try { localStorage.setItem("fruitables_dash_theme", next); } catch (e) {}
+        });
+    }
+
+    // One-click endpoint copy
+    document.querySelectorAll(".copy-endpoint-btn").forEach(function(btn) {
+        btn.addEventListener("click", function() {
+            var full = window.location.origin + btn.dataset.path;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(full);
+            }
+            var orig = btn.textContent;
+            btn.textContent = "Copied!";
+            setTimeout(function() { btn.textContent = orig; }, 1200);
+        });
+    });
+
+    function createEl(tag, className, textValue) {
+        var el = document.createElement(tag);
+        if (className) el.className = className;
+        if (textValue !== undefined && textValue !== null) el.textContent = String(textValue);
+        return el;
+    }
+
+    function formatTimeLabel(isoStr) {
+        if (!isoStr) return "-";
+        var d = new Date(isoStr);
+        if (isNaN(d.getTime())) return isoStr;
+        return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function statusBadgeClass(status, isCancelled) {
+        if (isCancelled || status === "Cancelled") return "badge bg-danger rounded-pill";
+        if (status === "Delivered") return "badge bg-success rounded-pill";
+        if (status === "Out for Delivery") return "badge bg-info text-dark rounded-pill";
+        if (status === "Packed") return "badge bg-primary rounded-pill";
+        return "badge bg-warning text-dark rounded-pill";
+    }
+
+    function renderDonutChart(stEntries, totalOrders) {
+        var svg = document.getElementById("status-donut-svg");
+        var totalNum = document.getElementById("donut-total-num");
+        if (totalNum) totalNum.textContent = totalOrders || 0;
+        if (!svg) return;
+        svg.replaceChildren();
+
+        var ns = "http://www.w3.org/2000/svg";
+        var cx = 60, cy = 60, r = 46;
+        var circ = 2 * Math.PI * r;
+
+        var bgRing = document.createElementNS(ns, "circle");
+        bgRing.setAttribute("cx", cx);
+        bgRing.setAttribute("cy", cy);
+        bgRing.setAttribute("r", r);
+        bgRing.setAttribute("fill", "none");
+        bgRing.setAttribute("stroke", "rgba(148,163,184,0.18)");
+        bgRing.setAttribute("stroke-width", "12");
+        svg.appendChild(bgRing);
+
+        var total = stEntries.reduce(function(acc, e) { return acc + (e.count || 0); }, 0);
+        if (!total) return;
+
+        var offset = 0;
+        stEntries.forEach(function(item) {
+            if (!item.count) return;
+            var segLen = (item.count / total) * circ;
+            var arc = document.createElementNS(ns, "circle");
+            arc.setAttribute("cx", cx);
+            arc.setAttribute("cy", cy);
+            arc.setAttribute("r", r);
+            arc.setAttribute("fill", "none");
+            arc.setAttribute("stroke", item.hex || "#81c408");
+            arc.setAttribute("stroke-width", "12");
+            arc.setAttribute("stroke-dasharray", segLen.toFixed(2) + " " + circ.toFixed(2));
+            arc.setAttribute("stroke-dashoffset", (-offset).toFixed(2));
+            arc.setAttribute("transform", "rotate(-90 60 60)");
+            svg.appendChild(arc);
+            offset += segLen;
+        });
+    }
+
+    function renderProgressBars(containerId, entries, emptyMsg) {
+        var box = document.getElementById(containerId);
+        if (!box) return;
+        box.replaceChildren();
+        if (!entries.length) {
+            box.appendChild(createEl("div", "small text-muted py-3 text-center", emptyMsg));
+            return;
+        }
+        var maxVal = Math.max.apply(null, entries.map(function(e) { return e.count; }).concat([1]));
+        entries.forEach(function(item) {
+            var row = createEl("div");
+            var head = createEl("div", "d-flex justify-content-between small fw-semibold mb-1");
+            head.appendChild(createEl("span", "", item.label));
+            head.appendChild(createEl("span", "text-muted tabular-nums", item.rightText));
+            row.appendChild(head);
+
+            var prog = createEl("div", "progress");
+            prog.style.height = "8px";
+            var bar = createEl("div", "progress-bar " + item.barClass);
+            bar.style.width = Math.max(4, Math.round((item.count / maxVal) * 100)) + "%";
+            prog.appendChild(bar);
+            row.appendChild(prog);
+            box.appendChild(row);
+        });
+    }
+
+    function renderTimeline(timeline) {
+        var box = document.getElementById("timeline-chart-box");
+        if (!box) return;
+        box.replaceChildren();
+        if (!timeline || !timeline.length) {
+            box.appendChild(createEl("div", "small text-muted w-100 text-center pb-4", "Waiting for orders..."));
+            return;
+        }
+        var maxCount = Math.max.apply(null, timeline.map(function(t) { return t.orders; }).concat([1]));
+        timeline.forEach(function(slot) {
+            var col = createEl("div", "timeline-col");
+            var bars = createEl("div", "timeline-bars");
+
+            var oBar = createEl("div", "bar-orders");
+            oBar.style.height = Math.max(6, Math.round((slot.orders / maxCount) * 105)) + "px";
+            oBar.title = "Orders: " + slot.orders;
+            bars.appendChild(oBar);
+
+            var cBar = createEl("div", "bar-cancelled");
+            cBar.style.height = (slot.cancelled > 0 ? Math.max(6, Math.round((slot.cancelled / maxCount) * 105)) : 2) + "px";
+            cBar.title = "Cancelled: " + slot.cancelled;
+            bars.appendChild(cBar);
+
+            col.appendChild(bars);
+            var hourLabel = (slot.slot || "").slice(11, 16) || slot.slot;
+            col.appendChild(createEl("div", "text-muted mt-1 tabular-nums", hourLabel)).style.fontSize = "11px";
+            col.appendChild(createEl("div", "fw-bold tabular-nums", slot.orders + "/" + slot.cancelled)).style.fontSize = "10px";
+            box.appendChild(col);
+        });
+    }
+
+    function renderOrdersTable(orders) {
+        var tbody = document.getElementById("live-orders-tbody");
+        if (!tbody) return;
+        tbody.replaceChildren();
+
+        var searchQ = ((document.getElementById("dash-order-search") || {}).value || "").trim().toLowerCase();
+        var statusQ = ((document.getElementById("dash-status-filter") || {}).value || "all");
+        var filtered = (orders || []).filter(function(o) {
+            var stName = o.is_cancelled ? "Cancelled" : (o.order_status || "");
+            if (statusQ !== "all" && stName !== statusQ) return false;
+            if (searchQ) {
+                var hay = ("#" + o.order_id + " " + o.customer_name + " " + o.city + " " + o.item_summary).toLowerCase();
+                if (hay.indexOf(searchQ) === -1) return false;
+            }
+            return true;
+        });
+
+        if (!filtered.length) {
+            var trEmpty = createEl("tr");
+            var tdEmpty = createEl("td", "text-center text-muted py-4", orders && orders.length ? "No orders match current filter." : "No orders placed yet.");
+            tdEmpty.colSpan = 7;
+            trEmpty.appendChild(tdEmpty);
+            tbody.appendChild(trEmpty);
+            return;
+        }
+        filtered.forEach(function(o) {
+            var tr = createEl("tr");
+            tr.appendChild(createEl("td", "ps-3 fw-bold tabular-nums", "#" + o.order_id));
+            tr.appendChild(createEl("td", "", o.customer_name + (o.city ? " (" + o.city + ")" : "")));
+            var itemsTd = createEl("td", "text-truncate", o.item_summary);
+            itemsTd.style.maxWidth = "210px";
+            itemsTd.title = o.item_summary;
+            tr.appendChild(itemsTd);
+            tr.appendChild(createEl("td", "", o.payment_method + " (" + o.payment_status + ")"));
+            tr.appendChild(createEl("td", "fw-semibold tabular-nums", "₹" + o.total_amount));
+            var stTd = createEl("td");
+            stTd.appendChild(createEl("span", statusBadgeClass(o.order_status, o.is_cancelled), o.is_cancelled ? "Cancelled" : o.order_status));
+            tr.appendChild(stTd);
+            tr.appendChild(createEl("td", "pe-3 small text-muted tabular-nums", formatTimeLabel(o.created_at)));
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderCancellationsTable(cancellations) {
+        var tbody = document.getElementById("live-cancellations-tbody");
+        if (!tbody) return;
+        tbody.replaceChildren();
+        if (!cancellations || !cancellations.length) {
+            var trEmpty = createEl("tr");
+            var tdEmpty = createEl("td", "text-center text-muted py-4", "No cancelled orders yet.");
+            tdEmpty.colSpan = 5;
+            trEmpty.appendChild(tdEmpty);
+            tbody.appendChild(trEmpty);
+            return;
+        }
+        cancellations.forEach(function(o) {
+            var tr = createEl("tr");
+            tr.appendChild(createEl("td", "ps-3 fw-bold text-danger tabular-nums", "#" + o.order_id));
+            tr.appendChild(createEl("td", "", o.customer_name));
+            tr.appendChild(createEl("td", "fw-semibold tabular-nums", "₹" + o.total_amount));
+            tr.appendChild(createEl("td", "small", o.cancellation_reason || "No reason given"));
+            tr.appendChild(createEl("td", "pe-3 small text-muted", o.refund_status || "Cancelled"));
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderEventsTable(events) {
+        var tbody = document.getElementById("live-events-tbody");
+        if (!tbody) return;
+        tbody.replaceChildren();
+        if (!events || !events.length) {
+            var trEmpty = createEl("tr");
+            var tdEmpty = createEl("td", "text-center text-muted py-4", "Events appear automatically when orders are placed, delivered, or cancelled.");
+            tdEmpty.colSpan = 5;
+            trEmpty.appendChild(tdEmpty);
+            tbody.appendChild(trEmpty);
+            return;
+        }
+        events.forEach(function(ev) {
+            var tr = createEl("tr");
+            var evBadge = ev.event_type === "ORDER_CANCELLED" ? "bg-danger" : (ev.event_type === "ORDER_DELIVERED" ? "bg-success" : "bg-primary");
+            var evTd = createEl("td", "ps-3");
+            evTd.appendChild(createEl("span", "badge rounded-pill " + evBadge, ev.event_type));
+            tr.appendChild(evTd);
+            tr.appendChild(createEl("td", "fw-semibold tabular-nums", "#" + ev.order_id));
+            var stClass = ev.delivery_status === "SENT" ? "text-success fw-semibold" : (ev.delivery_status === "FAILED" ? "text-danger fw-semibold" : "text-muted");
+            tr.appendChild(createEl("td", stClass, ev.delivery_status));
+            tr.appendChild(createEl("td", "small tabular-nums", ev.http_status || "-"));
+            tr.appendChild(createEl("td", "pe-3 small text-muted tabular-nums", formatTimeLabel(ev.created_at)));
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderSnapshot(data) {
+        if (!data) return;
+        lastSnapshot = data;
+        document.getElementById("kpi-total-orders").textContent = data.total_orders;
+        document.getElementById("kpi-active-orders").textContent = data.active_orders;
+        document.getElementById("kpi-delivered-orders").textContent = data.delivered_orders;
+        document.getElementById("kpi-cancelled-orders").textContent = data.cancelled_orders;
+        document.getElementById("kpi-cancel-rate").textContent = data.cancellation_rate_pct + "%";
+        document.getElementById("kpi-net-revenue").textContent = "₹" + data.net_revenue;
+        document.getElementById("kpi-cancelled-amount").textContent = "₹" + data.cancelled_amount;
+        document.getElementById("kpi-wallet-refunded").textContent = "₹" + data.total_wallet_refunded;
+        document.getElementById("last-sync-time").textContent = formatTimeLabel(data.generated_at);
+        var grossEl = document.getElementById("gross-rev-pill");
+        if (grossEl && data.gross_revenue !== undefined) grossEl.textContent = "Gross: ₹" + data.gross_revenue;
+
+        var stOrder = [
+            { key: "Packing", cls: "bg-warning", hex: "#f59e0b" },
+            { key: "Packed", cls: "bg-primary", hex: "#81c408" },
+            { key: "Out for Delivery", cls: "bg-info", hex: "#06b6d4" },
+            { key: "Delivered", cls: "bg-success", hex: "#22c55e" },
+            { key: "Cancelled", cls: "bg-danger", hex: "#ef4444" }
+        ];
+        var sb = data.status_breakdown || {};
+        var totalForPct = Math.max(1, data.total_orders || 0);
+        var stEntries = stOrder.map(function(item) {
+            var cnt = sb[item.key] || 0;
+            return {
+                label: item.key,
+                count: cnt,
+                rightText: cnt + " (" + Math.round((cnt / totalForPct) * 100) + "%)",
+                barClass: item.cls,
+                hex: item.hex
+            };
+        });
+        renderDonutChart(stEntries, data.total_orders);
+        renderProgressBars("status-breakdown-box", stEntries, "No order status data yet.");
+
+        var pb = data.payment_breakdown || {};
+        var pmEntries = Object.keys(pb).map(function(k) {
+            var kl = (k || "").toLowerCase();
+            var cls = "bg-primary";
+            if (kl === "cod") cls = "bg-info";
+            else if (kl === "wallet" || kl.indexOf("upi") !== -1) cls = "bg-success";
+            else if (kl === "card") cls = "bg-warning";
+            else if (kl.indexOf("net") !== -1 || kl.indexOf("later") !== -1) cls = "bg-secondary";
+            return {
+                label: k,
+                count: pb[k].count || 0,
+                rightText: (pb[k].count || 0) + " orders • ₹" + (pb[k].net_revenue || 0),
+                barClass: cls
+            };
+        });
+        renderProgressBars("payment-breakdown-box", pmEntries, "No payments yet.");
+
+        renderTimeline(data.timeline);
+        renderOrdersTable(data.recent_orders);
+        renderCancellationsTable(data.recent_cancellations);
+        renderEventsTable(data.recent_events);
+    }
+
+    function fetchLatest() {
+        fetch(summaryUrl, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(data) {
+                if (data) renderSnapshot(data);
+            })
+            .catch(function() {});
+    }
+
+    try {
+        var initialEl = document.getElementById("initial-dashboard-data");
+        if (initialEl) renderSnapshot(JSON.parse(initialEl.textContent));
+    } catch (e) {}
+
+    setInterval(function() {
+        if (liveActive) fetchLatest();
+    }, 5000);
+
+    var orderSearchEl = document.getElementById("dash-order-search");
+    var statusFilterEl = document.getElementById("dash-status-filter");
+    if (orderSearchEl) {
+        orderSearchEl.addEventListener("input", function() {
+            if (lastSnapshot) renderOrdersTable(lastSnapshot.recent_orders);
+        });
+    }
+    if (statusFilterEl) {
+        statusFilterEl.addEventListener("change", function() {
+            if (lastSnapshot) renderOrdersTable(lastSnapshot.recent_orders);
+        });
+    }
+
+    var refreshBtn = document.getElementById("manual-refresh-btn");
+    if (refreshBtn) refreshBtn.addEventListener("click", fetchLatest);
+
+    var toggleBtn = document.getElementById("toggle-live-btn");
+    if (toggleBtn) {
+        toggleBtn.addEventListener("click", function() {
+            liveActive = !liveActive;
+            var dot = document.getElementById("live-pulse-dot");
+            var txt = document.getElementById("live-status-text");
+            if (liveActive) {
+                toggleBtn.textContent = "Pause Live";
+                if (dot) dot.classList.remove("paused");
+                if (txt) txt.textContent = "LIVE • 5s";
+                fetchLatest();
+            } else {
+                toggleBtn.textContent = "Resume Live";
+                if (dot) dot.classList.add("paused");
+                if (txt) txt.textContent = "PAUSED";
+            }
+        });
+    }
+})();
+</script>
+</body>
+</html>

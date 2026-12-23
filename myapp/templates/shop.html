@@ -1,0 +1,481 @@
+{% extends "index.html" %}
+{% load static %}
+{% block start %}
+
+    <!-- Single Page Header start -->
+    <div class="container-fluid page-header py-5">
+        <h1 class="text-center text-white display-6 fw-bold">Shop</h1>
+        <ol class="breadcrumb justify-content-center mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'shop' %}">Pages</a></li>
+            <li class="breadcrumb-item active text-white">Shop</li>
+        </ol>
+    </div>
+    <!-- Single Page Header End -->
+
+    <!-- Fruits Shop Start-->
+    <div class="container-fluid fruite py-5">
+        <div class="container py-4" id="shop-content-area">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-3">
+                <div>
+                    <h1 class="mb-1 fw-bold">Fresh Fruits &amp; Veggies Shop</h1>
+                    <p class="text-muted small mb-0">Showing {{ pid.paginator.count }} fresh item{{ pid.paginator.count|pluralize }} &bull; Hover any fruit or vegetable for 3D preview</p>
+                </div>
+                {% if is_filtered %}
+                <div class="d-flex align-items-center gap-2">
+                    {% if src %}
+                    <span class="badge bg-white text-dark border rounded-pill px-3 py-2 shadow-sm">
+                        Results for "{{ src }}" ({{ pid.paginator.count }})
+                    </span>
+                    {% endif %}
+                    <a href="{% url 'shop' %}" class="btn btn-sm btn-outline-danger rounded-pill px-3 shop-ajax-link">
+                        <i class="fas fa-times me-1"></i>Clear All Filters
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Trending Quick Bar: Search + Quick Chips + Sort -->
+            <div class="bg-white rounded-4 p-3 p-md-4 mb-4 border shadow-sm">
+                <div class="row g-3 align-items-center">
+                    <div class="col-lg-3">
+                        <form action="{% url 'shop' %}" method="get" class="input-group w-100 d-flex shop-ajax-form">
+                            <input type="search" name="q" value="{{ src|default:'' }}" class="form-control py-2"
+                                placeholder="Search">
+                            {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
+                            {% if sort_by %}<input type="hidden" name="sort" value="{{ sort_by }}">{% endif %}
+                            {% if price_range %}<input type="hidden" name="price_range" value="{{ price_range }}">{% endif %}
+                            {% if min_price %}<input type="hidden" name="min_price" value="{{ min_price }}">{% endif %}
+                            {% if max_price %}<input type="hidden" name="max_price" value="{{ max_price }}">{% endif %}
+                            {% if season_filter %}<input type="hidden" name="season" value="{{ season_filter }}">{% endif %}
+                            {% if trending_filter %}<input type="hidden" name="trending" value="{{ trending_filter }}">{% endif %}
+                            {% if bestseller_filter %}<input type="hidden" name="bestseller" value="{{ bestseller_filter }}">{% endif %}
+                            {% if in_stock %}<input type="hidden" name="in_stock" value="{{ in_stock }}">{% endif %}
+                            <button type="submit" class="input-group-text px-3 bg-primary text-white border-0">
+                                <i class="fa fa-search"></i>
+                            </button>
+                        </form>
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="{% url 'shop' %}{% if sort_by and sort_by != 'trending' %}?sort={{ sort_by }}{% endif %}"
+                               class="btn btn-sm rounded-pill shop-ajax-link {% if not is_filtered %}btn-primary text-white{% else %}btn-outline-secondary{% endif %}">
+                                🔥 All
+                            </a>
+                            <a href="{% url 'shop' %}?sort={{ sort_by }}{% if in_stock != '1' %}&in_stock=1{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if src %}&q={{ src|urlencode }}{% endif %}{% if price_range %}&price_range={{ price_range }}{% endif %}{% if season_filter %}&season={{ season_filter }}{% endif %}{% if trending_filter %}&trending={{ trending_filter }}{% endif %}{% if bestseller_filter %}&bestseller={{ bestseller_filter }}{% endif %}{% if min_price %}&min_price={{ min_price }}{% endif %}{% if max_price %}&max_price={{ max_price }}{% endif %}"
+                               class="btn btn-sm rounded-pill shop-ajax-link {% if in_stock == '1' %}btn-success text-white{% else %}btn-outline-success{% endif %}">
+                                ✅ In Stock
+                            </a>
+                            <a href="{% url 'shop' %}?sort={{ sort_by }}{% if price_range != 'under_100' %}&price_range=under_100{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if src %}&q={{ src|urlencode }}{% endif %}{% if season_filter %}&season={{ season_filter }}{% endif %}{% if trending_filter %}&trending={{ trending_filter }}{% endif %}{% if bestseller_filter %}&bestseller={{ bestseller_filter }}{% endif %}{% if in_stock %}&in_stock={{ in_stock }}{% endif %}{% if price_range == 'under_100' %}{% if min_price %}&min_price={{ min_price }}{% endif %}{% if max_price %}&max_price={{ max_price }}{% endif %}{% endif %}"
+                               class="btn btn-sm rounded-pill shop-ajax-link {% if price_range == 'under_100' %}btn-primary text-white{% else %}btn-outline-primary{% endif %}">
+                                Under ₹100
+                            </a>
+                            <a href="{% url 'shop' %}?sort={{ sort_by }}{% if season_filter != 'winter' %}&season=winter{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if src %}&q={{ src|urlencode }}{% endif %}{% if price_range %}&price_range={{ price_range }}{% endif %}{% if trending_filter %}&trending={{ trending_filter }}{% endif %}{% if bestseller_filter %}&bestseller={{ bestseller_filter }}{% endif %}{% if in_stock %}&in_stock={{ in_stock }}{% endif %}{% if min_price %}&min_price={{ min_price }}{% endif %}{% if max_price %}&max_price={{ max_price }}{% endif %}"
+                               class="btn btn-sm rounded-pill shop-ajax-link {% if season_filter == 'winter' %}btn-info text-dark fw-semibold{% else %}btn-outline-info{% endif %}">
+                                ❄️ Winter Pick
+                            </a>
+                            <a href="{% url 'shop' %}?sort={{ sort_by }}{% if season_filter != 'summer' %}&season=summer{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if src %}&q={{ src|urlencode }}{% endif %}{% if price_range %}&price_range={{ price_range }}{% endif %}{% if trending_filter %}&trending={{ trending_filter }}{% endif %}{% if bestseller_filter %}&bestseller={{ bestseller_filter }}{% endif %}{% if in_stock %}&in_stock={{ in_stock }}{% endif %}{% if min_price %}&min_price={{ min_price }}{% endif %}{% if max_price %}&max_price={{ max_price }}{% endif %}"
+                               class="btn btn-sm rounded-pill shop-ajax-link {% if season_filter == 'summer' %}btn-warning text-dark fw-semibold{% else %}btn-outline-warning{% endif %}">
+                                ☀️ Summer Pick
+                            </a>
+                            <a href="{% url 'shop' %}?sort={{ sort_by }}{% if season_filter != 'monsoon' %}&season=monsoon{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if src %}&q={{ src|urlencode }}{% endif %}{% if price_range %}&price_range={{ price_range }}{% endif %}{% if trending_filter %}&trending={{ trending_filter }}{% endif %}{% if bestseller_filter %}&bestseller={{ bestseller_filter }}{% endif %}{% if in_stock %}&in_stock={{ in_stock }}{% endif %}{% if min_price %}&min_price={{ min_price }}{% endif %}{% if max_price %}&max_price={{ max_price }}{% endif %}"
+                               class="btn btn-sm rounded-pill shop-ajax-link {% if season_filter == 'monsoon' %}btn-primary text-white fw-semibold{% else %}btn-outline-primary{% endif %}">
+                                🌧️ Monsoon Pick
+                            </a>
+                            <a href="{% url 'shop' %}?sort={{ sort_by }}{% if trending_filter != '1' %}&trending=1{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if src %}&q={{ src|urlencode }}{% endif %}{% if price_range %}&price_range={{ price_range }}{% endif %}{% if season_filter %}&season={{ season_filter }}{% endif %}{% if bestseller_filter %}&bestseller={{ bestseller_filter }}{% endif %}{% if in_stock %}&in_stock={{ in_stock }}{% endif %}{% if min_price %}&min_price={{ min_price }}{% endif %}{% if max_price %}&max_price={{ max_price }}{% endif %}"
+                               class="btn btn-sm rounded-pill shop-ajax-link {% if trending_filter == '1' %}btn-danger text-white fw-semibold{% else %}btn-outline-danger{% endif %}">
+                                🔥 Trending
+                            </a>
+                            <a href="{% url 'shop' %}?sort={{ sort_by }}{% if bestseller_filter != '1' %}&bestseller=1{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if src %}&q={{ src|urlencode }}{% endif %}{% if price_range %}&price_range={{ price_range }}{% endif %}{% if season_filter %}&season={{ season_filter }}{% endif %}{% if trending_filter %}&trending={{ trending_filter }}{% endif %}{% if in_stock %}&in_stock={{ in_stock }}{% endif %}{% if min_price %}&min_price={{ min_price }}{% endif %}{% if max_price %}&max_price={{ max_price }}{% endif %}"
+                               class="btn btn-sm rounded-pill shop-ajax-link {% if bestseller_filter == '1' %}btn-secondary text-dark fw-semibold{% else %}btn-outline-secondary{% endif %}">
+                                ⭐ Best Seller
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-lg-3">
+                        <form action="{% url 'shop' %}" method="get" class="d-flex align-items-center gap-2 shop-ajax-form" id="shop-sort-form">
+                            {% if src %}<input type="hidden" name="q" value="{{ src }}">{% endif %}
+                            {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
+                            {% if price_range %}<input type="hidden" name="price_range" value="{{ price_range }}">{% endif %}
+                            {% if min_price %}<input type="hidden" name="min_price" value="{{ min_price }}">{% endif %}
+                            {% if max_price %}<input type="hidden" name="max_price" value="{{ max_price }}">{% endif %}
+                            {% if season_filter %}<input type="hidden" name="season" value="{{ season_filter }}">{% endif %}
+                            {% if trending_filter %}<input type="hidden" name="trending" value="{{ trending_filter }}">{% endif %}
+                            {% if bestseller_filter %}<input type="hidden" name="bestseller" value="{{ bestseller_filter }}">{% endif %}
+                            {% if in_stock %}<input type="hidden" name="in_stock" value="{{ in_stock }}">{% endif %}
+                            <label for="shop-sort-select" class="small fw-semibold text-muted mb-0 text-nowrap">Sort:</label>
+                            <select id="shop-sort-select" name="sort" class="form-select form-select-sm shop-auto-submit">
+                                <option value="trending" {% if sort_by == 'trending' %}selected{% endif %}>🔥 Trending</option>
+                                <option value="bestsellers" {% if sort_by == 'bestsellers' %}selected{% endif %}>⭐ Best Selling</option>
+                                <option value="price_asc" {% if sort_by == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+                                <option value="price_desc" {% if sort_by == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
+                                <option value="top_rated" {% if sort_by == 'top_rated' %}selected{% endif %}>⭐ Top Rated</option>
+                                <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>🆕 Newest</option>
+                            </select>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-4 align-items-start">
+                <!-- Adaptive Sidebar -->
+                <div class="col-lg-3">
+                    <div class="row g-3">
+                        <!-- Categories -->
+                        <div class="col-12">
+                            <div class="bg-white rounded-4 p-3 p-md-4 border shadow-sm">
+                                <h5 class="fw-bold mb-3">Categories</h5>
+                                <ul class="list-unstyled fruite-categorie mb-0">
+                                    {% for cat in cid %}
+                                    <li>
+                                        <a href="{% url 'shop' %}?category={{ cat.id }}&sort={{ sort_by }}{% if src %}&q={{ src|urlencode }}{% endif %}{% if price_range %}&price_range={{ price_range }}{% endif %}{% if season_filter %}&season={{ season_filter }}{% endif %}{% if trending_filter %}&trending={{ trending_filter }}{% endif %}{% if bestseller_filter %}&bestseller={{ bestseller_filter }}{% endif %}{% if in_stock %}&in_stock={{ in_stock }}{% endif %}{% if min_price %}&min_price={{ min_price }}{% endif %}{% if max_price %}&max_price={{ max_price }}{% endif %}"
+                                           class="d-flex justify-content-between align-items-center fruite-name w-100 shop-ajax-link {% if selected_category == cat.id|stringformat:'s' %}active-category fw-bold text-secondary{% endif %}">
+                                            <span class="d-inline-flex align-items-center">
+                                                <span class="cat-icon-badge me-2" style="background-color: {{ cat.icon_color }}1a; color: {{ cat.icon_color }};">
+                                                    <i class="{{ cat.icon_class }}"></i>
+                                                </span>
+                                                <span>{{ cat.name }}</span>
+                                            </span>
+                                            <span class="badge bg-light text-dark border rounded-pill">{{ cat.Count }}</span>
+                                        </a>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Unified Modern Smart Filters -->
+                        <div class="col-12">
+                            <div class="bg-white rounded-4 p-3 p-md-4 border shadow-sm">
+                                <h5 class="fw-bold mb-3">Smart Filters</h5>
+                                <form method="get" action="{% url 'shop' %}" class="shop-ajax-form">
+                                    {% if src %}<input type="hidden" name="q" value="{{ src }}">{% endif %}
+                                    {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
+                                    <input type="hidden" name="sort" value="{{ sort_by }}">
+
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold text-muted">Price Range (₹)</label>
+                                        <select name="price_range" class="form-select form-select-sm mb-2">
+                                            <option value="">All Prices</option>
+                                            <option value="under_100" {% if price_range == 'under_100' %}selected{% endif %}>Under ₹100</option>
+                                            <option value="100_250" {% if price_range == '100_250' %}selected{% endif %}>₹100 – ₹250</option>
+                                            <option value="above_250" {% if price_range == 'above_250' %}selected{% endif %}>Above ₹250</option>
+                                        </select>
+                                        <div class="d-flex gap-2">
+                                            <input name="min_price" class="form-control form-control-sm" type="number" step="1" placeholder="Min ₹" value="{{ min_price|default:'' }}">
+                                            <input name="max_price" class="form-control form-control-sm" type="number" step="1" placeholder="Max ₹" value="{{ max_price|default:'' }}">
+                                        </div>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label class="form-label small fw-bold text-muted">Best Season</label>
+                                        <select name="season" class="form-select form-select-sm">
+                                            <option value="">Any Season</option>
+                                            <option value="winter" {% if season_filter == 'winter' %}selected{% endif %}>❄️ Winter Special</option>
+                                            <option value="summer" {% if season_filter == 'summer' %}selected{% endif %}>☀️ Summer Special</option>
+                                            <option value="monsoon" {% if season_filter == 'monsoon' %}selected{% endif %}>🌧️ Monsoon Special</option>
+                                            <option value="all_year" {% if season_filter == 'all_year' %}selected{% endif %}>🌿 All Year Round</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" id="filter_trending" name="trending" value="1" {% if trending_filter == '1' %}checked{% endif %}>
+                                        <label class="form-check-label small fw-semibold" for="filter_trending">
+                                            🔥 Trending Now Only
+                                        </label>
+                                    </div>
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" id="filter_bestseller" name="bestseller" value="1" {% if bestseller_filter == '1' %}checked{% endif %}>
+                                        <label class="form-check-label small fw-semibold" for="filter_bestseller">
+                                            ⭐ Best Sellers Only
+                                        </label>
+                                    </div>
+
+                                    <div class="form-check mb-3">
+                                        <input class="form-check-input" type="checkbox" id="filter_in_stock" name="in_stock" value="1" {% if in_stock == '1' %}checked{% endif %}>
+                                        <label class="form-check-label small fw-semibold" for="filter_in_stock">
+                                            Show In-Stock Items Only
+                                        </label>
+                                    </div>
+
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-sm btn-primary text-white rounded-pill flex-grow-1" type="submit">Apply Filters</button>
+                                        <a class="btn btn-sm btn-outline-secondary rounded-pill shop-ajax-link" href="{% url 'shop' %}">Reset</a>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+
+                        {% if pid.paginator.count > 6 %}
+                        <!-- Shown automatically when enough products exist so sidebar balances height -->
+                        <div class="col-12">
+                            <div class="bg-white rounded-4 p-3 p-md-4 border shadow-sm">
+                                <h5 class="fw-bold mb-3">Featured products</h5>
+                                {% for f in featured_products %}
+                                <div class="d-flex align-items-center justify-content-start mb-3">
+                                    <a href="{% url 'shop_detail' %}?new_products={{ f.id }}" class="rounded-3 me-3 flex-shrink-0 overflow-hidden shadow-sm" style="width: 64px; height: 64px;">
+                                        <img src="{{ f.products_image.url }}" class="img-fluid w-100 h-100" style="object-fit:cover;" alt="{{ f.products_name }}">
+                                    </a>
+                                    <div class="flex-grow-1" style="min-width: 0;">
+                                        <h6 class="mb-1 fw-bold text-truncate">
+                                            <a href="{% url 'shop_detail' %}?new_products={{ f.id }}" class="text-dark text-decoration-none">{{ f.products_name }}</a>
+                                        </h6>
+                                        <div class="d-flex flex-wrap align-items-baseline gap-1" style="line-height: 1.25;">
+                                            <span class="fw-bold text-primary">₹{{ f.products_price }}</span>
+                                            <small class="text-muted text-truncate" style="max-width: 100%;">/ {{ f.display_pack_weight }}</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                                <a href="{% url 'shop' %}?sort=trending"
+                                    class="btn btn-sm border border-secondary px-3 py-2 rounded-pill text-primary w-100 shop-ajax-link">
+                                    View Trending
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="text-white rounded-4 p-4 shadow-sm" style="background: linear-gradient(135deg, #1b4332, #72b800);">
+                                <h6 class="text-white fw-bold mb-1"><i class="fas fa-bolt me-1 text-warning"></i>15–20 Min Express</h6>
+                                <p class="small mb-2 opacity-75">Daily restocked at 12:05 AM for peak morning freshness. Free delivery on orders ₹500+.</p>
+                                <span class="badge bg-white text-dark rounded-pill">Max 25 units / order</span>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Product Grid -->
+                <div class="col-lg-9">
+                    {% if price_warning %}
+                    <div class="alert alert-warning rounded-4 py-2 small mb-3" role="alert">
+                        <i class="fas fa-info-circle me-1"></i>{{ price_warning }}
+                    </div>
+                    {% endif %}
+                    <div class="row g-4 justify-content-start">
+                        {% for i in pid %}
+                        <div class="col-md-6 col-lg-6 col-xl-4">
+                            <div class="rounded position-relative fruite-item h-100 d-flex flex-column product-card-box">
+                                <div class="fruite-img">
+                                    <a href="{% url 'shop_detail' %}?new_products={{ i.id }}">
+                                        <img src="{{ i.products_image.url }}" class="img-fluid w-100 rounded-top"
+                                            style="height:220px; object-fit:cover;" alt="{{ i.products_name }}">
+                                    </a>
+                                    {% if i.is_in_stock %}
+                                    <span class="hover-drop-badge">
+                                        <i class="fas fa-apple-alt drop-fruit-dot"></i>
+                                        <i class="fas fa-shopping-basket"></i>
+                                        Drop to Basket
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                <div class="text-dark bg-secondary px-3 py-1 rounded-pill position-absolute small fw-semibold shadow-sm"
+                                    style="top: 12px; left: 12px;">
+                                    {{ i.category.name }}
+                                </div>
+                                {% if not i.is_in_stock %}
+                                <div class="badge bg-danger position-absolute px-2 py-1 rounded-pill" style="top: 12px; right: 12px;">
+                                    Sold Out
+                                </div>
+                                {% endif %}
+                                <div class="p-4 border-top-0 rounded-bottom d-flex flex-column flex-grow-1">
+                                    <h4 class="product-title-clamp fw-bold">
+                                        <a href="{% url 'shop_detail' %}?new_products={{ i.id }}" class="text-dark text-decoration-none">{{ i.products_name }}</a>
+                                    </h4>
+                                    {% if i.review_count > 0 %}
+                                    <div class="d-flex align-items-center gap-1 mb-2 shop-product-rating">
+                                        {% for slot in i.star_slots %}
+                                            {% if slot == 'full' %}
+                                                <i class="fas fa-star text-secondary" style="font-size: 0.78rem;"></i>
+                                            {% elif slot == 'half' %}
+                                                <i class="fas fa-star-half-alt text-secondary" style="font-size: 0.78rem;"></i>
+                                            {% else %}
+                                                <i class="far fa-star text-secondary" style="font-size: 0.78rem;"></i>
+                                            {% endif %}
+                                        {% endfor %}
+                                        <span class="small text-muted ms-1 fw-semibold">{{ i.average_rating }} ({{ i.review_count }})</span>
+                                    </div>
+                                    {% endif %}
+                                    {% if i.is_trending or i.is_bestseller or i.season_tag != 'all_year' or i.sales_tag %}
+                                    <div class="d-flex flex-wrap gap-1 mb-2">
+                                        {% if i.is_trending %}
+                                        <span class="badge bg-light text-danger border rounded-pill" style="font-size: 0.7rem;">🔥 Trending</span>
+                                        {% endif %}
+                                        {% if i.is_bestseller %}
+                                        <span class="badge bg-light text-success border rounded-pill" style="font-size: 0.7rem;">⭐ Best Seller</span>
+                                        {% endif %}
+                                        {% if i.season_tag == 'winter' %}
+                                        <span class="badge bg-light text-primary border rounded-pill" style="font-size: 0.7rem;">❄️ Winter</span>
+                                        {% elif i.season_tag == 'summer' %}
+                                        <span class="badge bg-light text-dark border rounded-pill" style="font-size: 0.7rem;">☀️ Summer</span>
+                                        {% elif i.season_tag == 'monsoon' %}
+                                        <span class="badge bg-light text-primary border rounded-pill" style="font-size: 0.7rem;">🌧️ Monsoon</span>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                    <p class="small text-muted mb-2 product-desc-clamp">
+                                        {{ i.products_discription|default:i.display_harvest_info|truncatewords:10 }}
+                                    </p>
+                                    <div class="d-flex flex-wrap gap-1 my-2">
+                                        {% for v in i.variants.all %}
+                                        <button type="button"
+                                            class="btn btn-sm py-0 px-2 rounded-pill variant-pill-btn {% if v.is_default %}btn-primary text-white active{% else %}btn-outline-secondary{% endif %}"
+                                            data-variant-id="{{ v.id }}"
+                                            data-variant-label="{{ v.label }}"
+                                            data-variant-price="{{ v.price }}">
+                                            {{ v.label }}
+                                        </button>
+                                        {% endfor %}
+                                    </div>
+                                    <p class="text-dark fs-4 fw-bold mb-3 mt-auto product-price-display">₹{{ i.products_price }}</p>
+
+                                    <div class="d-flex align-items-center">
+                                        {% include "_cart_action_btn.html" with product=i %}
+
+                                        <button type="button"
+                                            class="btn border border-secondary rounded-circle ms-auto wishlist-btn
+                                            {% if i.id in wishlist_ids %}text-danger{% else %}text-muted{% endif %}"
+                                            data-product-id="{{ i.id }}" title="Toggle Wishlist">
+                                            <i class="{% if i.id in wishlist_ids %}fas{% else %}far{% endif %} fa-heart"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="col-12 text-center py-5">
+                            <i class="fa fa-search fa-3x text-muted mb-3"></i>
+                            <h4>No products found</h4>
+                            <p class="text-muted">Try another search keyword or clear your filters.</p>
+                            <a href="{% url 'shop' %}" class="btn btn-primary rounded-pill px-4 py-2 text-white shop-ajax-link">Show All Products</a>
+                        </div>
+                        {% endfor %}
+
+                        {% if pid.paginator.num_pages > 1 %}
+                        <div class="col-12">
+                            <div class="pagination d-flex justify-content-center mt-5">
+                                <nav aria-label="Page navigation">
+                                    <ul class="pagination justify-content-center mb-3 d-flex">
+                                        {% if pid.has_previous %}
+                                        <li class="page-item">
+                                            <a class="page-link shop-ajax-link" href="?{% if query_params %}{{ query_params }}&{% endif %}page=1">&laquo;</a>
+                                        </li>
+                                        <li class="page-item">
+                                            <a class="page-link shop-ajax-link"
+                                                href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ pid.previous_page_number }}">&lsaquo;</a>
+                                        </li>
+                                        {% endif %}
+
+                                        {% for i in show_page %}
+                                        {% if i == pid.number %}
+                                        <li class="page-item active">
+                                            <a class="page-link shop-ajax-link"
+                                                href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ i }}">{{ i }}</a>
+                                        </li>
+                                        {% elif i == pid.paginator.ELLIPSIS %}
+                                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                                        {% else %}
+                                        <li class="page-item">
+                                            <a class="page-link shop-ajax-link"
+                                                href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ i }}">{{ i }}</a>
+                                        </li>
+                                        {% endif %}
+                                        {% endfor %}
+
+                                        {% if pid.has_next %}
+                                        <li class="page-item">
+                                            <a class="page-link shop-ajax-link"
+                                                href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ pid.next_page_number }}">&rsaquo;</a>
+                                        </li>
+                                        <li class="page-item">
+                                            <a class="page-link shop-ajax-link"
+                                                href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ pid.paginator.num_pages }}">&raquo;</a>
+                                        </li>
+                                        {% endif %}
+                                    </ul>
+                                </nav>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Seamless AJAX shop filter, search, sort & pagination without page refresh
+(function() {
+    function scrollToShopTop(area) {
+        var nav = document.querySelector(".fixed-top");
+        var navBottom = nav ? Math.max(70, nav.getBoundingClientRect().bottom) : 110;
+        var targetTop = Math.max(0, area.getBoundingClientRect().top + window.scrollY - navBottom - 16);
+        window.scrollTo({ top: targetTop, behavior: "smooth" });
+    }
+
+    function loadShopUrl(url, pushHistory, forceScrollTop) {
+        var area = document.getElementById("shop-content-area");
+        if (!area) return;
+        var isScrolledPastTop = area.getBoundingClientRect().top < 70;
+        var shouldScrollTop = Boolean(forceScrollTop || isScrolledPastTop);
+        area.style.opacity = "0.6";
+        fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+            .then(function(res) { return res.text(); })
+            .then(function(html) {
+                var doc = new DOMParser().parseFromString(html, "text/html");
+                var newArea = doc.getElementById("shop-content-area");
+                if (newArea) {
+                    area.innerHTML = newArea.innerHTML;
+                    if (typeof window.syncCartSteppers === "function") {
+                        window.syncCartSteppers();
+                    }
+                    if (pushHistory) window.history.pushState({}, "", url);
+                    if (shouldScrollTop) {
+                        window.requestAnimationFrame(function() {
+                            scrollToShopTop(area);
+                        });
+                    }
+                }
+            })
+            .finally(function() {
+                area.style.opacity = "1";
+            });
+    }
+
+    document.addEventListener("click", function(e) {
+        var link = e.target.closest("#shop-content-area a.shop-ajax-link");
+        if (!link) return;
+        e.preventDefault();
+        var isPagination = Boolean(link.closest(".pagination"));
+        loadShopUrl(link.getAttribute("href"), true, isPagination);
+    });
+
+    document.addEventListener("submit", function(e) {
+        var form = e.target.closest("#shop-content-area form.shop-ajax-form");
+        if (!form) return;
+        e.preventDefault();
+        var params = new URLSearchParams(new FormData(form)).toString();
+        var url = form.getAttribute("action") + (params ? "?" + params : "");
+        loadShopUrl(url, true, false);
+    });
+
+    document.addEventListener("change", function(e) {
+        if (e.target.classList.contains("shop-auto-submit")) {
+            var form = e.target.closest("form.shop-ajax-form");
+            if (form) {
+                var params = new URLSearchParams(new FormData(form)).toString();
+                loadShopUrl(form.getAttribute("action") + "?" + params, true, false);
+            }
+        }
+    });
+
+    window.addEventListener("popstate", function() {
+        if (document.getElementById("shop-content-area")) {
+            loadShopUrl(window.location.href, false, true);
+        }
+    });
+})();
+</script>
+{% endblock %}

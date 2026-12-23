@@ -1,0 +1,67 @@
+{% extends "index.html" %}
+{% load static %}
+{% block start %}
+
+<!-- Single Page Header start -->
+<div class="container-fluid page-header py-5">
+    <h1 class="text-center text-white display-6 fw-bold">Privacy Policy</h1>
+    <ol class="breadcrumb justify-content-center mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+        <li class="breadcrumb-item active text-white">Privacy Policy</li>
+    </ol>
+</div>
+<!-- Single Page Header End -->
+
+<div class="container-fluid py-5">
+    <div class="container py-4">
+        <div class="bg-white rounded-4 p-4 p-md-5 shadow-sm border">
+            <h2 class="text-primary fw-bold mb-2">Fruitables Privacy Policy</h2>
+            <p class="text-muted mb-4">Effective Date: 2026 | Last Updated: December 2026</p>
+
+            <h5 class="fw-bold mt-4">1. Information We Collect</h5>
+            <p class="text-muted">
+                When you register, browse, or place an order on Fruitables, we collect personal information
+                you provide directly to us, including your full name, email address, unique mobile phone number,
+                billing/shipping address, profile image (optional), wishlist items, cart items, and order history.
+            </p>
+
+            <h5 class="fw-bold mt-4">2. How We Use Your Information</h5>
+            <ul class="text-muted">
+                <li>To create and manage your customer account and authenticate logins securely.</li>
+                <li>To process and deliver your fresh fruits, vegetables, and grocery orders accurately.</li>
+                <li>To process online payments, Cash on Delivery (COD) orders, cancellations, and 30-day refunds.</li>
+                <li>To send password reset OTPs and order/delivery updates to your registered email.</li>
+                <li>To improve product recommendations and customer support.</li>
+            </ul>
+
+            <h5 class="fw-bold mt-4">3. Payment Security</h5>
+            <p class="text-muted">
+                Online payments (UPI, Debit/Credit Card, Net Banking, Pay Later) are processed securely through encrypted payment
+                gateways (Razorpay). Fruitables does not store your full card numbers, CVV, or banking passwords on our servers.
+            </p>
+
+            <h5 class="fw-bold mt-4">4. Cookies &amp; Session Data</h5>
+            <p class="text-muted">
+                We use essential session cookies to keep you signed in, remember your cart and wishlist items,
+                remember your last viewed product, and protect forms with CSRF security tokens.
+            </p>
+
+            <h5 class="fw-bold mt-4">5. Data Sharing &amp; Protection</h5>
+            <p class="text-muted">
+                We never sell or rent your personal data to third-party marketers. Your contact and address details
+                are shared only with trusted delivery and payment partners strictly to fulfill your orders.
+                Passwords are stored using strong cryptographic hashing.
+            </p>
+
+            <h5 class="fw-bold mt-4">6. Your Rights &amp; Contact</h5>
+            <p class="mb-0 text-muted">
+                You can update your profile details anytime from your <a href="{% url 'profile' %}">Profile</a> page.
+                For privacy questions or data requests, contact us at
+                <strong>meetpidhadiya008@gmail.com</strong> or visit us at
+                <strong>Code Vibe Innovation, Samudra Complex, C.G Road, Ahmedabad</strong>.
+            </p>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

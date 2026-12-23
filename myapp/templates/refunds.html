@@ -1,0 +1,137 @@
+{% extends "index.html" %}
+{% load static %}
+{% block start %}
+
+<!-- Single Page Header start -->
+<div class="container-fluid page-header py-5">
+    <h1 class="text-center text-white display-6 fw-bold">Refunds &amp; Cancellations</h1>
+    <ol class="breadcrumb justify-content-center mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+        <li class="breadcrumb-item active text-white">Refunds</li>
+    </ol>
+</div>
+<!-- Single Page Header End -->
+
+<div class="container-fluid py-5">
+    <div class="container py-4">
+
+        {% if messages %}
+            {% for msg in messages %}
+                <div class="alert alert-{% if msg.tags == 'error' %}danger{% elif msg.tags == 'info' %}info{% else %}success{% endif %} alert-dismissible fade show rounded-4" role="alert">
+                    {{ msg }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <!-- Refund Policy Summary -->
+        <div class="bg-white rounded-4 p-4 p-md-5 shadow-sm border mb-5">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <h2 class="text-primary fw-bold mb-0">
+                    <i class="fas fa-undo-alt me-2"></i>Fruitables 30-Day Refund &amp; Instant Wallet Policy
+                </h2>
+                {% if is_logged_in %}
+                <span class="badge bg-success rounded-pill fs-6 px-3 py-2">
+                    <i class="fas fa-wallet me-1"></i> Wallet Balance: ₹{{ wallet_balance|floatformat:2 }}
+                </span>
+                {% endif %}
+            </div>
+            <div class="row g-4 mt-1">
+                <div class="col-md-4">
+                    <div class="bg-light rounded-4 p-4 h-100 border">
+                        <h5 class="fw-bold text-primary mb-2">
+                            <i class="fas fa-wallet me-2"></i>Instant Fruitables Wallet
+                        </h5>
+                        <p class="mb-0 text-muted small">
+                            Choose <strong>Instant Wallet Credit</strong> when cancelling an Online/non-COD order to get
+                            100% of your money added immediately to your Fruitables Wallet for your next order.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="bg-light rounded-4 p-4 h-100 border">
+                        <h5 class="fw-bold text-success mb-2">
+                            <i class="fas fa-credit-card me-2"></i>Bank / Card (Within 30 Days)
+                        </h5>
+                        <p class="mb-0 text-muted small">
+                            If you prefer a refund back to your <strong>original Online / Card / UPI / non-COD source</strong>,
+                            100% of your paid amount is refunded within <strong>30 days</strong>.
+                        </p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="bg-light rounded-4 p-4 h-100 border">
+                        <h5 class="fw-bold text-secondary mb-2">
+                            <i class="fas fa-money-bill-wave me-2"></i>Cash On Delivery (COD)
+                        </h5>
+                        <p class="mb-0 text-muted small">
+                            You can cancel a Cash On Delivery (COD) order anytime before delivery. No bank refund
+                            is needed since payment was not collected online.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Customer Orders Cancellation & Refund Tracker -->
+        <div class="card shadow-sm border-0 rounded-4 overflow-hidden">
+            <div class="card-header bg-white border-bottom p-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h4 class="mb-0 fw-bold text-dark">
+                        <i class="fas fa-receipt me-2 text-primary"></i>Cancel Order &amp; Track Refunds
+                    </h4>
+                    {% if hidden_orders_count > 0 %}
+                    <small class="text-muted">Showing latest {{ orders|length }} of {{ total_orders }} orders</small>
+                    {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    {% if focused_order_id %}
+                    <a href="{% url 'refunds' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                        Show Latest 5
+                    </a>
+                    {% endif %}
+                    {% if hidden_orders_count > 0 %}
+                    <a href="{% url 'refunds_all' %}" class="btn btn-sm btn-primary text-white rounded-pill px-3">
+                        <i class="fas fa-list-ul me-1"></i>View Remaining ({{ hidden_orders_count }})
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'profile' %}#orders" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                        View Full Profile
+                    </a>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                {% if not is_logged_in %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-user-lock fa-4x text-muted mb-3"></i>
+                        <h5>Please Login to Cancel Orders or Track Refunds</h5>
+                        <p class="text-muted">Sign in to view your placed orders and choose Instant Wallet or 30-day refund.</p>
+                        <a href="{% url 'login' %}" class="btn btn-primary text-white rounded-pill px-4 py-2">Login Now</a>
+                    </div>
+                {% elif orders %}
+                    {% for order in orders %}
+                        {% include "_refund_order_card.html" with cancel_next="" %}
+                    {% endfor %}
+
+                    {% if hidden_orders_count > 0 %}
+                    <div class="text-center mt-4 pt-3 border-top">
+                        <a href="{% url 'refunds_all' %}" id="refunds-view-more-btn" class="btn btn-primary text-white rounded-pill px-4 py-2">
+                            <i class="fas fa-list-ul me-2"></i>View Remaining {{ hidden_orders_count }} Older Order{{ hidden_orders_count|pluralize }}
+                        </a>
+                    </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                        <h5>No Orders Found</h5>
+                        <p class="text-muted">You have not placed any orders yet.</p>
+                        <a href="{% url 'shop' %}" class="btn btn-primary text-white rounded-pill px-4 py-2">Start Shopping</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

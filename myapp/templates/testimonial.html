@@ -1,0 +1,20 @@
+{% extends "index.html" %}
+{% load static %}
+{% block start %}
+
+        <!-- Single Page Header start -->
+        <div class="container-fluid page-header py-5">
+            <h1 class="text-center text-white display-6 fw-bold">Testimonial</h1>
+            <ol class="breadcrumb justify-content-center mb-0">
+                <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'shop' %}">Pages</a></li>
+                <li class="breadcrumb-item active text-white">Testimonial</li>
+            </ol>
+        </div>
+        <!-- Single Page Header End -->
+
+        <!-- Testimonial Start -->
+        {% include "_testimonials.html" %}
+        <!-- Testimonial End -->
+
+{% endblock %}

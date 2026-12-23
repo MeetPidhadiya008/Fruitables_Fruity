@@ -1,0 +1,995 @@
+{% extends "index.html" %}
+{% load static %}
+{% block start %}
+
+<!-- Single Page Header start -->
+<div class="container-fluid page-header py-5">
+    <h1 class="text-center text-white display-6 fw-bold">Checkout</h1>
+    <ol class="breadcrumb justify-content-center mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'cart' %}">Pages</a></li>
+        <li class="breadcrumb-item active text-white">Checkout</li>
+    </ol>
+</div>
+<!-- Single Page Header End -->
+
+<!-- Checkout Page Start -->
+<div class="container-fluid py-5">
+    <div class="container py-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div>
+                <h1 class="mb-1 fw-bold text-dark">Billing &amp; Delivery Details</h1>
+                <p class="text-muted small mb-0">Fast, encrypted checkout via Razorpay, Wallet, or Cash on Delivery.</p>
+            </div>
+            <span class="badge bg-light text-success border rounded-pill px-3 py-2">
+                <i class="fas fa-lock me-1"></i> 100% Secure Checkout
+            </span>
+        </div>
+
+        <div id="checkout-stock-alert" class="alert alert-warning rounded-4 {% if not has_stock_issue %}d-none{% endif %} mb-3" role="alert">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            Some items in your cart are currently <strong>Sold Out</strong> or exceed available stock. Please adjust or remove them to place your order.
+        </div>
+        <div id="checkout-error-alert" class="alert alert-danger rounded-4 d-none mb-3" role="alert"></div>
+
+        <form action="{% url 'place_order' %}" method="POST" id="checkout-form">
+            {% csrf_token %}
+            <div class="row g-5">
+                <!-- Left: Billing Details + Delivery Slot + Tip & Instructions -->
+                <div class="col-md-12 col-lg-6 col-xl-7">
+                    <div class="bg-white rounded-4 p-4 p-md-5 shadow-sm border mb-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <h4 class="mb-0 text-primary fw-bold">
+                                <i class="fas fa-shipping-fast me-2"></i>Shipping &amp; Contact Information
+                            </h4>
+                            <button type="button" id="detect-gps-location-btn"
+                                class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+                                <i class="fas fa-crosshairs me-1"></i> Detect Current Location
+                            </button>
+                        </div>
+
+                        <!-- Zomato / Swiggy Style Saved & Suggested Delivery Locations -->
+                        <div class="mb-4 pb-3 border-bottom" id="checkout-location-picker">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <span class="small fw-bold text-uppercase text-muted">
+                                    <i class="fas fa-map-marker-alt text-danger me-1"></i> Select Delivery Address (Auto-Fill)
+                                </span>
+                                <span class="badge bg-light text-success border rounded-pill px-2 py-1 small">
+                                    <i class="fas fa-bolt me-1"></i> Instant Autoset
+                                </span>
+                            </div>
+                            <div class="row g-2" id="location-preset-grid">
+                                <div class="col-6 col-md-4">
+                                    <button type="button" class="location-preset-card active" data-loc-key="suggested">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold small"><i class="fas fa-location-arrow text-primary me-1"></i> Suggested</span>
+                                            <span class="badge bg-primary rounded-pill" style="font-size: 0.62rem;">Default</span>
+                                        </div>
+                                        <div class="loc-sub" data-loc-preview="suggested">{{ suggested_address.address }}, {{ suggested_address.city }}</div>
+                                    </button>
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <button type="button" class="location-preset-card" data-loc-key="home">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold small"><i class="fas fa-home text-success me-1"></i> Home</span>
+                                        </div>
+                                        <div class="loc-sub" data-loc-preview="home">B-204, Green Valley Residency, Satellite Road</div>
+                                    </button>
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <button type="button" class="location-preset-card" data-loc-key="office">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold small"><i class="fas fa-building text-info me-1"></i> Office</span>
+                                        </div>
+                                        <div class="loc-sub" data-loc-preview="office">402, Pinnacle Business Park, Prahlad Nagar</div>
+                                    </button>
+                                </div>
+                                <div class="col-6 col-md-6">
+                                    <button type="button" class="location-preset-card" data-loc-key="work">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold small"><i class="fas fa-briefcase text-warning me-1"></i> Work</span>
+                                        </div>
+                                        <div class="loc-sub" data-loc-preview="work">305, Titanium City Centre, Anand Nagar Road</div>
+                                    </button>
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <button type="button" class="location-preset-card" data-loc-key="other">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-bold small"><i class="fas fa-map-pin text-danger me-1"></i> Other</span>
+                                        </div>
+                                        <div class="loc-sub" data-loc-preview="other">12, Shivalik Avenue, Bodakdev, S.G Highway</div>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 px-3 py-2 rounded-3 bg-light border small">
+                                <div id="selected-location-summary" class="fw-semibold text-dark">
+                                    <i class="fas fa-check-circle text-success me-1"></i>
+                                    Delivering to <strong>Suggested</strong>: {{ suggested_address.address }}, {{ suggested_address.city }} - {{ suggested_address.zipcode }}
+                                </div>
+                                <button type="button" id="save-location-preset-btn"
+                                    class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" style="font-size: 0.72rem;">
+                                    <i class="fas fa-bookmark me-1"></i> Save Edits to Selected
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">First Name <span class="text-danger">*</span></label>
+                                <input type="text" name="first_name" class="form-control py-2"
+                                    value="{{ first_name_prefill }}" placeholder="Enter first name" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Last Name <span class="text-danger">*</span></label>
+                                <input type="text" name="last_name" class="form-control py-2"
+                                    value="{{ last_name_prefill }}" placeholder="Enter last name" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Company Name <small class="text-muted">(Optional)</small></label>
+                                <input type="text" name="company" class="form-control py-2"
+                                    placeholder="Company or apartment name">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Street Address <span class="text-danger">*</span></label>
+                                <input type="text" name="address" class="form-control py-2"
+                                    placeholder="House no., building, street, area" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Town / City <span class="text-danger">*</span></label>
+                                <input type="text" name="city" class="form-control py-2"
+                                    placeholder="e.g. Ahmedabad" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Postcode / Zip <span class="text-danger">*</span></label>
+                                <input type="text" name="zipcode" class="form-control py-2"
+                                    placeholder="e.g. 380009" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label fw-semibold">Country <span class="text-danger">*</span></label>
+                                <input type="text" name="country" class="form-control py-2"
+                                    value="India" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Mobile Number <span class="text-danger">*</span></label>
+                                <input type="tel" name="mobile" class="form-control py-2"
+                                    value="{{ user.phoneno|default:'' }}" placeholder="10-digit mobile number" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Email Address <span class="text-danger">*</span></label>
+                                <input type="email" name="email" class="form-control py-2"
+                                    value="{{ user.email|default:'' }}" placeholder="you@example.com" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fw-semibold">Order Notes <small class="text-muted">(Optional)</small></label>
+                                <textarea name="order_note" class="form-control" rows="2"
+                                    placeholder="Any notes about your order..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Delivery Speed / Slot -->
+                    <div class="bg-white rounded-4 p-4 shadow-sm border mb-4">
+                        <h5 class="fw-bold text-dark mb-3">
+                            <i class="fas fa-bolt text-secondary me-2"></i>Choose Delivery Option
+                        </h5>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="form-check p-3 border rounded-3 bg-light h-100">
+                                    <input class="form-check-input ms-0 me-2" type="radio" name="delivery_type"
+                                        id="delivery-instant" value="Instant" checked>
+                                    <label class="form-check-label fw-bold text-primary" for="delivery-instant">
+                                        ⚡ Instant Express (9–10 mins)
+                                    </label>
+                                    <div class="small text-muted mt-1">Packed in 3–4 mins, delivered in ~5 mins from C.G Road Hub.</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check p-3 border rounded-3 bg-light h-100">
+                                    <input class="form-check-input ms-0 me-2" type="radio" name="delivery_type"
+                                        id="delivery-scheduled" value="Scheduled">
+                                    <label class="form-check-label fw-bold" for="delivery-scheduled">
+                                        🕒 Schedule Delivery Slot
+                                    </label>
+                                    <select name="delivery_slot" id="delivery-slot-select" class="form-select form-select-sm mt-2" disabled>
+                                        <option value="Morning (7 AM - 10 AM)">Morning (7 AM - 10 AM)</option>
+                                        <option value="Afternoon (12 PM - 3 PM)">Afternoon (12 PM - 3 PM)</option>
+                                        <option value="Evening (5 PM - 8 PM)" selected>Evening (5 PM - 8 PM)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Delivery Partner Tip & Packaging Instructions -->
+                    <div class="bg-white rounded-4 p-4 shadow-sm border">
+                        <h5 class="fw-bold text-dark mb-3">
+                            <i class="fas fa-hand-holding-heart text-danger me-2"></i>Tip Your Delivery Partner &amp; Instructions
+                        </h5>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-muted">Say thanks with a delivery tip (100% goes to your rider)</label>
+                            <input type="hidden" name="delivery_tip" id="delivery-tip-input" value="0">
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-primary text-white rounded-pill px-3 tip-btn active" data-tip="0">No Tip</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 tip-btn" data-tip="10">+ ₹10</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 tip-btn" data-tip="20">+ ₹20</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 tip-btn" data-tip="30">+ ₹30</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="form-label small fw-semibold text-muted">Packaging &amp; Delivery Instructions</label>
+                            <div class="d-flex flex-wrap gap-2 mb-2">
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill instr-chip" data-text="Don't ring the bell">🔕 Don't ring the bell</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill instr-chip" data-text="Leave at door">🚪 Leave at door</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill instr-chip" data-text="Call on arrival">📞 Call on arrival</button>
+                                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill instr-chip" data-text="Eco-friendly paper bag">🌿 Eco-friendly bag</button>
+                            </div>
+                            <input type="text" name="delivery_instructions" id="delivery-instructions-input"
+                                class="form-control form-control-sm" placeholder="e.g. Leave at security gate / call before arriving">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Cart Summary & Payment -->
+                <div class="col-md-12 col-lg-6 col-xl-5">
+                    <div class="bg-white rounded-4 p-3 p-md-4 shadow-sm border mb-4">
+                        <h5 class="fw-bold mb-3">Items in Order</h5>
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0" style="font-size: 0.88rem;">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th scope="col">Item</th>
+                                        <th scope="col">Price</th>
+                                        <th scope="col" class="text-center">Qty</th>
+                                        <th scope="col" class="text-end">Total</th>
+                                        <th scope="col"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="checkout-items-tbody">
+                                    {% if cart_items %}
+                                    {% for item in cart_items %}
+                                    <tr data-chk-row="{{ item.cart_item_id }}">
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <img src="{{ item.image }}" class="rounded-3 shadow-sm flex-shrink-0"
+                                                    style="width: 42px; height: 42px; object-fit: cover;" alt="{{ item.name }}">
+                                                <div class="min-w-0">
+                                                    <div class="fw-semibold lh-sm">{{ item.name }}</div>
+                                                    <small class="text-muted">{{ item.variant_label }}</small>
+                                                    <div class="text-danger small fw-semibold chk-item-stock-msg {% if not item.stock_issue %}d-none{% endif %}">{{ item.stock_issue }}</div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="chk-item-price text-nowrap">₹{{ item.price }}</td>
+                                        <td>
+                                            <div class="d-flex align-items-center justify-content-center flex-nowrap">
+                                                <a href="{% url 'chackout_update_cart' item.id 'decrease' %}?item_id={{ item.cart_item_id }}"
+                                                    class="btn btn-sm btn-outline-secondary rounded-circle px-2 chk-qty-ajax"
+                                                    data-item-id="{{ item.cart_item_id }}">
+                                                    <i class="fa fa-minus" style="font-size: 0.7rem;"></i>
+                                                </a>
+                                                <span class="mx-1 fw-semibold chk-item-qty">{{ item.quantity }}</span>
+                                                <a href="{% url 'chackout_update_cart' item.id 'increase' %}?item_id={{ item.cart_item_id }}"
+                                                    class="btn btn-sm btn-outline-secondary rounded-circle px-2 chk-qty-ajax"
+                                                    data-item-id="{{ item.cart_item_id }}">
+                                                    <i class="fa fa-plus" style="font-size: 0.7rem;"></i>
+                                                </a>
+                                            </div>
+                                        </td>
+                                        <td class="fw-bold chk-item-total text-end text-nowrap">₹{{ item.total }}</td>
+                                        <td class="text-end">
+                                            <a href="{% url 'remove_from_cart' item.id %}?item_id={{ item.cart_item_id }}&next=chackout"
+                                                class="btn btn-sm btn-outline-danger rounded-circle chk-remove-ajax"
+                                                data-item-id="{{ item.cart_item_id }}">
+                                                <i class="fa fa-times" style="font-size: 0.72rem;"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="5" class="text-center py-4 text-muted">
+                                            Your cart is empty. <a href="{% url 'shop' %}">Go to Shop</a>
+                                        </td>
+                                    </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Price Breakdown -->
+                    <div class="bg-white rounded-4 p-4 mb-4 border shadow-sm">
+                        <h5 class="fw-bold mb-3">Order Summary</h5>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Subtotal</span>
+                            <span class="fw-semibold" id="summary-subtotal">₹{{ subtotal }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Shipping</span>
+                            <span class="fw-semibold" id="summary-shipping">{% if shipping == 0 and subtotal > 0 %}<span class="text-success fw-bold">FREE</span>{% else %}₹{{ shipping }}{% endif %}</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Delivery Partner Tip</span>
+                            <span class="fw-semibold text-primary" id="summary-tip">₹0</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2 text-success {% if not discount %}d-none{% endif %}" id="summary-discount-row">
+                            <span id="summary-discount-label">Coupon ({{ coupon_code|default:"" }})</span>
+                            <span id="summary-discount">- ₹{{ discount|default:0 }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2 text-success d-none" id="summary-wallet-row">
+                            <span>Fruitables Wallet Used</span>
+                            <span id="summary-wallet-amt">- ₹0</span>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="fw-bold mb-0">To Pay</h5>
+                            <h4 class="fw-bold text-primary mb-0" id="summary-grand-total">₹{{ grand_total }}</h4>
+                        </div>
+                    </div>
+
+                    <!-- Fruitables Wallet Option -->
+                    {% if wallet_balance > 0 %}
+                    <div class="rounded-4 p-3 border border-success mb-4 shadow-sm" style="background: rgba(25, 135, 84, 0.10);">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="use_wallet" id="use-wallet-checkbox" value="1">
+                            <label class="form-check-label fw-bold text-dark" for="use-wallet-checkbox">
+                                <i class="fas fa-wallet text-success me-1"></i>
+                                Use Fruitables Wallet (Available: ₹{{ wallet_balance|floatformat:2 }})
+                            </label>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Payment Methods (Only Online & COD) -->
+                    <div class="bg-white rounded-4 p-4 border shadow-sm mb-4" id="payment-method-box">
+                        <h5 class="fw-bold mb-3"><i class="fas fa-credit-card me-2 text-primary"></i>Payment Method</h5>
+
+                        <div class="form-check p-3 border rounded-3 bg-light mb-3">
+                            <input class="form-check-input ms-0 me-2" type="radio" name="payment_method"
+                                id="payment-online" value="Online (UPI)" checked>
+                            <label class="form-check-label fw-semibold" for="payment-online">
+                                Online Payment (UPI / Card / Net Banking / Pay Later)
+                            </label>
+                            <div class="small text-muted mt-1 mb-2">Pay securely via Razorpay Checkout. Choose your preferred mode:</div>
+                            <div class="d-flex flex-wrap gap-1" id="online-mode-pills">
+                                <button type="button" class="btn btn-sm btn-primary text-white rounded-pill px-2 py-1 online-mode-pill active" data-pm="Online (UPI)">UPI</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 online-mode-pill" data-pm="Card">Card</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 online-mode-pill" data-pm="Net Banking">Net Banking</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1 online-mode-pill" data-pm="Pay Later">Pay Later</button>
+                            </div>
+                        </div>
+
+                        <div class="form-check p-3 border rounded-3 {% if cod_allowed %}bg-white{% else %}bg-light opacity-75{% endif %}" id="cod-box">
+                            <input class="form-check-input ms-0 me-2" type="radio" name="payment_method"
+                                id="payment-cod" value="COD" {% if not cod_allowed %}disabled{% endif %}>
+                            <label class="form-check-label fw-semibold" for="payment-cod">
+                                Cash On Delivery (COD)
+                            </label>
+                            <div class="small {% if cod_allowed %}text-muted{% else %}text-danger{% endif %} mt-1" id="cod-note">
+                                {% if cod_allowed %}
+                                    Pay with cash when your fresh order arrives (available up to ₹500).
+                                {% else %}
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    COD is not available for orders above ₹500. Please use Online Payment.
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="place-order-btn"
+                        class="btn btn-primary text-white py-3 px-4 text-uppercase w-100 rounded-pill fw-bold shadow"
+                        {% if not cart_items or has_stock_issue %}disabled{% endif %}>
+                        Place Order
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<!-- Checkout Page End -->
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+{{ suggested_address|json_script:"checkout-suggested-loc" }}
+
+<script>
+(function() {
+    var baseTotal = parseFloat("{{ grand_total }}") || 0;
+    var walletBalance = parseFloat("{{ wallet_balance|default:0 }}") || 0;
+    var currentTip = 0;
+    var isCartEmpty = {% if not cart_items %}true{% else %}false{% endif %};
+
+    function showCheckoutError(msg) {
+        var box = document.getElementById("checkout-error-alert");
+        if (box) {
+            box.textContent = msg;
+            box.classList.remove("d-none");
+            box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+        if (typeof showToast === "function") {
+            showToast(msg, true);
+        }
+    }
+
+    function clearCheckoutError() {
+        var box = document.getElementById("checkout-error-alert");
+        if (box) {
+            box.textContent = "";
+            box.classList.add("d-none");
+        }
+    }
+
+    function recalcSummary() {
+        if (isCartEmpty) {
+            var emptyTip = document.getElementById("summary-tip");
+            var emptyWalletRow = document.getElementById("summary-wallet-row");
+            var emptyGrand = document.getElementById("summary-grand-total");
+            if (emptyTip) emptyTip.textContent = "₹0";
+            if (emptyWalletRow) emptyWalletRow.classList.add("d-none");
+            if (emptyGrand) emptyGrand.textContent = "₹0.00";
+            return;
+        }
+        var totalWithTip = Math.max(0, baseTotal + currentTip);
+        var useWallet = document.getElementById("use-wallet-checkbox") && document.getElementById("use-wallet-checkbox").checked;
+        var walletApplied = useWallet ? Math.min(walletBalance, totalWithTip) : 0;
+        var netPayable = Math.max(0, totalWithTip - walletApplied);
+
+        var tipEl = document.getElementById("summary-tip");
+        if (tipEl) tipEl.textContent = "₹" + currentTip;
+
+        var walletRow = document.getElementById("summary-wallet-row");
+        var walletAmt = document.getElementById("summary-wallet-amt");
+        if (walletRow && walletAmt) {
+            if (walletApplied > 0) {
+                walletRow.classList.remove("d-none");
+                walletAmt.textContent = "- ₹" + walletApplied.toFixed(2);
+            } else {
+                walletRow.classList.add("d-none");
+            }
+        }
+
+        var grandEl = document.getElementById("summary-grand-total");
+        if (grandEl) grandEl.textContent = "₹" + netPayable.toFixed(2);
+    }
+
+    function applyCheckoutCartUpdate(data) {
+        if (typeof updateNavbarCartCount === "function") updateNavbarCartCount(data.cart_count);
+        isCartEmpty = Boolean(data.empty);
+        baseTotal = parseFloat(data.grand_total) || 0;
+        var subEl = document.getElementById("summary-subtotal");
+        var shipEl = document.getElementById("summary-shipping");
+        if (subEl) subEl.textContent = "₹" + data.subtotal;
+        if (shipEl) {
+            shipEl.innerHTML = (data.shipping === 0 && data.subtotal > 0)
+                ? '<span class="text-success fw-bold">FREE</span>'
+                : "₹" + data.shipping;
+        }
+        var discRow = document.getElementById("summary-discount-row");
+        var discLabel = document.getElementById("summary-discount-label");
+        var discAmt = document.getElementById("summary-discount");
+        if (discRow) {
+            if (data.discount > 0 && !isCartEmpty) {
+                discRow.classList.remove("d-none");
+                if (discLabel) discLabel.textContent = "Coupon (" + (data.coupon_code || "") + ")";
+                if (discAmt) discAmt.textContent = "- ₹" + data.discount;
+            } else {
+                discRow.classList.add("d-none");
+                if (discAmt) discAmt.textContent = "- ₹0";
+            }
+        }
+        var codRadio = document.getElementById("payment-cod");
+        var onlineRadio = document.getElementById("payment-online");
+        var codBox = document.getElementById("cod-box");
+        var codNote = document.getElementById("cod-note");
+        if (codRadio && codNote && codBox) {
+            if (data.cod_allowed) {
+                codRadio.disabled = false;
+                codBox.classList.remove("bg-light", "opacity-75");
+                codBox.classList.add("bg-white");
+                codNote.className = "small text-muted mt-1";
+                codNote.textContent = "Pay with cash when your fresh order arrives (available up to ₹500).";
+            } else {
+                codRadio.disabled = true;
+                if (codRadio.checked && onlineRadio) onlineRadio.checked = true;
+                codBox.classList.remove("bg-white");
+                codBox.classList.add("bg-light", "opacity-75");
+                codNote.className = "small text-danger mt-1";
+                codNote.innerHTML = '<i class="fas fa-info-circle me-1"></i>COD is not available for orders above ₹500. Please use Online Payment.';
+            }
+        }
+        var stockAlert = document.getElementById("checkout-stock-alert");
+        var hasStockIssue = Boolean(data.has_stock_issue);
+        if (stockAlert) {
+            if (hasStockIssue && !isCartEmpty) {
+                stockAlert.classList.remove("d-none");
+            } else {
+                stockAlert.classList.add("d-none");
+            }
+        }
+        if (data.item_states && !isCartEmpty) {
+            document.querySelectorAll("tr[data-chk-row]").forEach(function(rowEl) {
+                var rowId = rowEl.getAttribute("data-chk-row");
+                var st = data.item_states[rowId];
+                if (!st) return;
+                var priceEl = rowEl.querySelector(".chk-item-price");
+                var totEl = rowEl.querySelector(".chk-item-total");
+                var stockMsgEl = rowEl.querySelector(".chk-item-stock-msg");
+                if (priceEl) priceEl.textContent = "₹" + st.price;
+                if (totEl) totEl.textContent = "₹" + st.total;
+                if (stockMsgEl) {
+                    if (st.stock_issue) {
+                        stockMsgEl.textContent = st.stock_issue;
+                        stockMsgEl.classList.remove("d-none");
+                    } else {
+                        stockMsgEl.textContent = "";
+                        stockMsgEl.classList.add("d-none");
+                    }
+                }
+            });
+        }
+        var placeBtn = document.getElementById("place-order-btn");
+        if (placeBtn) {
+            placeBtn.disabled = isCartEmpty || hasStockIssue;
+        }
+        if (isCartEmpty) {
+            document.getElementById("checkout-items-tbody").innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Your cart is empty. <a href="{% url "shop" %}">Go to Shop</a></td></tr>';
+        }
+        recalcSummary();
+    }
+
+    // AJAX +/- and Remove on Checkout without losing typed billing fields!
+    document.addEventListener("click", function(e) {
+        var qtyBtn = e.target.closest(".chk-qty-ajax");
+        if (qtyBtn) {
+            e.preventDefault();
+            fetch(qtyBtn.getAttribute("href"), {
+                method: "POST",
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                }
+            })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.status === "warning" && typeof showToast === "function") {
+                        showToast(data.message, true);
+                    }
+                    var row = document.querySelector('tr[data-chk-row="' + qtyBtn.dataset.itemId + '"]');
+                    if (data.item_removed) {
+                        if (row) row.remove();
+                    } else if (row) {
+                        var pEl = row.querySelector(".chk-item-price");
+                        var qEl = row.querySelector(".chk-item-qty");
+                        var tEl = row.querySelector(".chk-item-total");
+                        if (pEl && data.item_price !== undefined) pEl.textContent = "₹" + data.item_price;
+                        if (qEl) qEl.textContent = data.item_qty;
+                        if (tEl) tEl.textContent = "₹" + data.item_total;
+                    }
+                    applyCheckoutCartUpdate(data);
+                });
+            return;
+        }
+
+        var remBtn = e.target.closest(".chk-remove-ajax");
+        if (remBtn) {
+            e.preventDefault();
+            fetch(remBtn.getAttribute("href"), {
+                method: "POST",
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest",
+                    "X-CSRFToken": "{{ csrf_token }}"
+                }
+            })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    var row = document.querySelector('tr[data-chk-row="' + remBtn.dataset.itemId + '"]');
+                    if (row) row.remove();
+                    applyCheckoutCartUpdate(data);
+                    if (typeof showToast === "function") showToast("Item removed from cart");
+                });
+        }
+    });
+
+    // Delivery slot enable/disable
+    var slotSelect = document.getElementById("delivery-slot-select");
+    document.querySelectorAll('input[name="delivery_type"]').forEach(function(r) {
+        r.addEventListener("change", function() {
+            if (slotSelect) slotSelect.disabled = (this.value !== "Scheduled");
+        });
+    });
+
+    // Tip buttons
+    document.querySelectorAll(".tip-btn").forEach(function(btn) {
+        btn.addEventListener("click", function() {
+            document.querySelectorAll(".tip-btn").forEach(function(b) {
+                b.classList.remove("btn-primary", "text-white", "active");
+                b.classList.add("btn-outline-secondary");
+            });
+            btn.classList.remove("btn-outline-secondary");
+            btn.classList.add("btn-primary", "text-white", "active");
+            currentTip = parseInt(btn.dataset.tip, 10) || 0;
+            document.getElementById("delivery-tip-input").value = currentTip;
+            recalcSummary();
+        });
+    });
+
+    // Instruction chips
+    document.querySelectorAll(".online-mode-pill").forEach(function(pill) {
+        pill.addEventListener("click", function() {
+            var onlineRadio = document.getElementById("payment-online");
+            if (onlineRadio) {
+                onlineRadio.checked = true;
+                onlineRadio.value = pill.dataset.pm || "Online (UPI)";
+            }
+            document.querySelectorAll(".online-mode-pill").forEach(function(b) {
+                b.classList.remove("btn-primary", "text-white", "active");
+                b.classList.add("btn-outline-secondary");
+            });
+            pill.classList.remove("btn-outline-secondary");
+            pill.classList.add("btn-primary", "text-white", "active");
+        });
+    });
+
+    document.querySelectorAll(".instr-chip").forEach(function(chip) {
+        chip.addEventListener("click", function() {
+            var input = document.getElementById("delivery-instructions-input");
+            var val = chip.dataset.text;
+            var parts = input.value ? input.value.split(",").map(function(s) { return s.trim(); }).filter(Boolean) : [];
+            if (parts.indexOf(val) === -1) {
+                parts.push(val);
+            } else {
+                parts = parts.filter(function(p) { return p !== val; });
+            }
+            input.value = parts.join(", ");
+            chip.classList.toggle("btn-primary");
+            chip.classList.toggle("text-white");
+            chip.classList.toggle("btn-outline-primary");
+        });
+    });
+
+    var walletCb = document.getElementById("use-wallet-checkbox");
+    if (walletCb) {
+        walletCb.addEventListener("change", recalcSummary);
+    }
+
+    // Zomato / Swiggy Style Saved & Suggested Location Autoset
+    (function initCheckoutLocationPresets() {
+        var suggestedData = {
+            label: "Suggested",
+            company: "Samudra Complex",
+            address: "Samudra Complex, C.G Road, Navrangpura",
+            city: "Ahmedabad",
+            zipcode: "380009",
+            country: "India"
+        };
+        var sugEl = document.getElementById("checkout-suggested-loc");
+        if (sugEl) {
+            try {
+                var parsedSug = JSON.parse(sugEl.textContent || "{}");
+                if (parsedSug && parsedSug.address) {
+                    suggestedData = Object.assign({}, suggestedData, parsedSug, { label: "Suggested" });
+                }
+            } catch (e) {}
+        }
+
+        var defaultPresets = {
+            suggested: suggestedData,
+            home: {
+                label: "Home",
+                company: "Green Valley Residency",
+                address: "B-204, Green Valley Residency, Satellite Road",
+                city: "Ahmedabad",
+                zipcode: "380015",
+                country: "India"
+            },
+            office: {
+                label: "Office",
+                company: "Pinnacle Business Park",
+                address: "402, Pinnacle Business Park, Prahlad Nagar",
+                city: "Ahmedabad",
+                zipcode: "380015",
+                country: "India"
+            },
+            work: {
+                label: "Work",
+                company: "Titanium City Centre",
+                address: "305, Titanium City Centre, Anand Nagar Road",
+                city: "Ahmedabad",
+                zipcode: "380015",
+                country: "India"
+            },
+            other: {
+                label: "Other",
+                company: "Shivalik Avenue",
+                address: "12, Shivalik Avenue, Bodakdev, S.G Highway",
+                city: "Ahmedabad",
+                zipcode: "380054",
+                country: "India"
+            }
+        };
+
+        var storageKey = "fruitables_saved_locs_u{{ user.id|default:0 }}";
+        var presets = JSON.parse(JSON.stringify(defaultPresets));
+        try {
+            var savedRaw = localStorage.getItem(storageKey);
+            if (savedRaw) {
+                var savedObj = JSON.parse(savedRaw);
+                if (savedObj && typeof savedObj === "object") {
+                    ["home", "office", "work", "other"].forEach(function(k) {
+                        if (savedObj[k] && savedObj[k].address) {
+                            presets[k] = Object.assign({}, presets[k], savedObj[k]);
+                        }
+                    });
+                }
+            }
+        } catch (e) {}
+
+        var activeLocKey = "suggested";
+        var fCompany = document.querySelector('#checkout-form input[name="company"]');
+        var fAddress = document.querySelector('#checkout-form input[name="address"]');
+        var fCity = document.querySelector('#checkout-form input[name="city"]');
+        var fZip = document.querySelector('#checkout-form input[name="zipcode"]');
+        var fCountry = document.querySelector('#checkout-form input[name="country"]');
+        var summaryEl = document.getElementById("selected-location-summary");
+
+        function updatePreviews() {
+            Object.keys(presets).forEach(function(key) {
+                var pEl = document.querySelector('[data-loc-preview="' + key + '"]');
+                if (pEl && presets[key]) {
+                    pEl.textContent = presets[key].address + ", " + presets[key].city;
+                }
+            });
+        }
+
+        function applyLocationPreset(key, silent) {
+            var loc = presets[key];
+            if (!loc) return;
+            activeLocKey = key;
+
+            document.querySelectorAll(".location-preset-card").forEach(function(card) {
+                card.classList.toggle("active", card.dataset.locKey === key);
+            });
+
+            if (fCompany) fCompany.value = loc.company || "";
+            if (fAddress) fAddress.value = loc.address || "";
+            if (fCity) fCity.value = loc.city || "";
+            if (fZip) fZip.value = loc.zipcode || "";
+            if (fCountry) fCountry.value = loc.country || "India";
+
+            if (summaryEl) {
+                summaryEl.textContent = "";
+                var icon = document.createElement("i");
+                icon.className = "fas fa-check-circle text-success me-1";
+                summaryEl.appendChild(icon);
+                summaryEl.appendChild(document.createTextNode(" Delivering to "));
+                var strong = document.createElement("strong");
+                strong.textContent = loc.label;
+                summaryEl.appendChild(strong);
+                summaryEl.appendChild(document.createTextNode(": " + loc.address + ", " + loc.city + " - " + loc.zipcode));
+            }
+
+            if (!silent && typeof showToast === "function") {
+                showToast("Delivery address set to " + loc.label + "!");
+            }
+        }
+
+        document.querySelectorAll(".location-preset-card").forEach(function(card) {
+            card.addEventListener("click", function() {
+                applyLocationPreset(card.dataset.locKey, false);
+            });
+        });
+
+        var saveBtn = document.getElementById("save-location-preset-btn");
+        if (saveBtn) {
+            saveBtn.addEventListener("click", function() {
+                var targetKey = activeLocKey === "suggested" ? "other" : activeLocKey;
+                var addrVal = fAddress ? fAddress.value.trim() : "";
+                var cityVal = fCity ? fCity.value.trim() : "";
+                var zipVal = fZip ? fZip.value.trim() : "";
+                if (!addrVal || !cityVal || !zipVal) {
+                    if (typeof showToast === "function") showToast("Fill Address, City, and Zipcode first.", true);
+                    return;
+                }
+                presets[targetKey] = {
+                    label: defaultPresets[targetKey].label,
+                    company: fCompany ? fCompany.value.trim() : "",
+                    address: addrVal,
+                    city: cityVal,
+                    zipcode: zipVal,
+                    country: fCountry ? (fCountry.value.trim() || "India") : "India"
+                };
+                try {
+                    var toSave = {};
+                    ["home", "office", "work", "other"].forEach(function(k) {
+                        toSave[k] = presets[k];
+                    });
+                    localStorage.setItem(storageKey, JSON.stringify(toSave));
+                } catch (e) {}
+                updatePreviews();
+                applyLocationPreset(targetKey, true);
+                if (typeof showToast === "function") {
+                    showToast("Saved address to " + presets[targetKey].label + "!");
+                }
+            });
+        }
+
+        var detectBtn = document.getElementById("detect-gps-location-btn");
+        if (detectBtn) {
+            detectBtn.addEventListener("click", function() {
+                if (!navigator.geolocation) {
+                    applyLocationPreset("suggested", false);
+                    return;
+                }
+                detectBtn.disabled = true;
+                navigator.geolocation.getCurrentPosition(
+                    function(pos) {
+                        var lat = pos.coords.latitude.toFixed(4);
+                        var lng = pos.coords.longitude.toFixed(4);
+                        presets.suggested = {
+                            label: "Suggested",
+                            company: "Current GPS Location",
+                            address: "Near C.G Road Hub (GPS: " + lat + ", " + lng + ")",
+                            city: "Ahmedabad",
+                            zipcode: "380009",
+                            country: "India"
+                        };
+                        updatePreviews();
+                        applyLocationPreset("suggested", false);
+                        detectBtn.disabled = false;
+                    },
+                    function() {
+                        applyLocationPreset("suggested", false);
+                        detectBtn.disabled = false;
+                    },
+                    { timeout: 5000 }
+                );
+            });
+        }
+
+        updatePreviews();
+        applyLocationPreset("suggested", true);
+    })();
+
+    var _fruitablesIdemKey = "";
+    function _nextCheckoutIdemKey() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+            return window.crypto.randomUUID().replace(/-/g, "");
+        }
+        return "ord_" + Date.now() + "_" + Math.random().toString(36).slice(2, 12);
+    }
+
+    document.getElementById("checkout-form").addEventListener("submit", function(e) {
+        e.preventDefault();
+        clearCheckoutError();
+
+        let form = this;
+        let btn = document.getElementById("place-order-btn");
+        btn.disabled = true;
+
+        if (!_fruitablesIdemKey) {
+            _fruitablesIdemKey = _nextCheckoutIdemKey();
+        }
+
+        function submitOrderAttempt(attempt) {
+            let formData = new FormData(form);
+            formData.set("idempotency_key", _fruitablesIdemKey);
+
+            fetch("{% url 'place_order' %}", {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": "{{ csrf_token }}",
+                    "X-Idempotency-Key": _fruitablesIdemKey
+                },
+                body: formData
+            })
+            .then(function(response) {
+                return response.text().then(function(txt) {
+                    let parsed = {};
+                    try { parsed = txt ? JSON.parse(txt) : {}; } catch (_) { parsed = {}; }
+                    return { ok: response.ok, status: response.status, data: parsed };
+                });
+            })
+            .then(function(res) {
+                let data = res.data || {};
+                if (res.status === 503 && attempt < 2) {
+                    let waitMs = Math.max(500, ((data.retry_after || 1) * 700) * (attempt + 1));
+                    showCheckoutError("High order traffic right now — retrying securely...");
+                    setTimeout(function() { submitOrderAttempt(attempt + 1); }, waitMs);
+                    return;
+                }
+
+                if (!res.ok || data.error) {
+                    showCheckoutError(data.error || "Unable to place order right now. Please try again.");
+                    btn.disabled = false;
+                    return;
+                }
+
+                if (data.status === "cod_success") {
+                    window.location.href = data.redirect_url || "{% url 'profile' %}#orders";
+                    return;
+                }
+
+                if (typeof Razorpay === "undefined") {
+                    showCheckoutError("Razorpay Checkout failed to load. Please check your internet connection.");
+                    btn.disabled = false;
+                    return;
+                }
+
+                // Open Razorpay Checkout popup
+                var options = {
+                    "key": data.razorpay_key || "{{ razorpay_key_id }}",
+                    "amount": data.amount,
+                    "currency": "INR",
+                    "name": data.name || "Fruitables",
+                    "description": "Order Payment",
+                    "prefill": {
+                        "name": data.name || "",
+                        "email": data.email || ""
+                    },
+                    "handler": function (response) {
+                        var fd = new FormData();
+                        fd.append("order_id", data.order_id);
+                        if (data.pay_token) {
+                            fd.append("pt", data.pay_token);
+                        }
+                        if (response && response.razorpay_payment_id) {
+                            fd.append("razorpay_payment_id", response.razorpay_payment_id);
+                        }
+                        if (response && response.razorpay_order_id) {
+                            fd.append("razorpay_order_id", response.razorpay_order_id);
+                        }
+                        if (response && response.razorpay_signature) {
+                            fd.append("razorpay_signature", response.razorpay_signature);
+                        }
+                        fetch("{% url 'payment_success' %}", {
+                            method: "POST",
+                            headers: {
+                                "X-CSRFToken": "{{ csrf_token }}",
+                                "X-Requested-With": "XMLHttpRequest"
+                            },
+                            body: fd
+                        })
+                        .then(function(r) { return r.json(); })
+                        .then(function(payData) {
+                            if (payData && payData.status === "paid" && payData.redirect_url) {
+                                window.location.href = payData.redirect_url;
+                            } else {
+                                showCheckoutError((payData && payData.message) || "Payment verification failed.");
+                                btn.disabled = false;
+                            }
+                        })
+                        .catch(function() {
+                            showCheckoutError("Could not confirm payment. Please check your Orders page.");
+                            btn.disabled = false;
+                        });
+                    },
+                    "modal": {
+                        "ondismiss": function() {
+                            _fruitablesIdemKey = "";
+                            fetch("/cancel-pending-payment/" + data.order_id + "/", {
+                                method: "POST",
+                                headers: { "X-CSRFToken": "{{ csrf_token }}" }
+                            });
+                            btn.disabled = false;
+                        }
+                    }
+                };
+
+                var rzp = new Razorpay(options);
+                rzp.open();
+            })
+            .catch(function() {
+                if (attempt < 2) {
+                    setTimeout(function() { submitOrderAttempt(attempt + 1); }, 800 * (attempt + 1));
+                    return;
+                }
+                showCheckoutError("Unable to place order. Please try again.");
+                btn.disabled = false;
+            });
+        }
+
+        submitOrderAttempt(0);
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,1281 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>Fruitables — Fresh Fruits &amp; Vegetables</title>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <meta content="fresh fruits, organic vegetables, grocery delivery, Ahmedabad" name="keywords">
+    <meta content="Farm-fresh seasonal fruits, organic vegetables, and everyday herbs delivered fresh across Ahmedabad." name="description">
+
+    <!-- Google Web Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Icon Font Stylesheet -->
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/assets/owl.carousel.min.css">
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/assets/owl.theme.default.min.css">
+
+    <!-- Libraries Stylesheet -->
+    <link href="{% static 'lib/lightbox/css/lightbox.min.css' %}" rel="stylesheet">
+
+    <!-- Customized Bootstrap Stylesheet -->
+    <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet">
+
+    <!-- Template Stylesheet -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2381c408'/%3E%3Cpath d='M46 18C30 18 18 28 18 44c8 0 18-3 24-11-4 2-10 3-14 2 6-5 12-10 18-17z' fill='%23ffffff'/%3E%3C/svg%3E">
+    <link href="{% static 'css/style.css' %}?v=20261216g" rel="stylesheet">
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem("fruitables_site_theme");
+                document.documentElement.setAttribute("data-theme", saved === "dark" ? "dark" : "light");
+            } catch (e) {
+                document.documentElement.setAttribute("data-theme", "light");
+            }
+        })();
+    </script>
+</head>
+
+<body>
+    <!-- makes Django set the CSRF cookie on every page, so the Add to cart / Wishlist buttons (fetch POST) work for new visitors too -->
+    <div class="d-none">{% csrf_token %}</div>
+
+    <!-- Navbar start -->
+    <div class="container-fluid fixed-top">
+        <div class="container topbar bg-primary d-none d-lg-block">
+            <div class="d-flex justify-content-between">
+                <div class="top-info ps-2">
+                    <small class="me-3"><i class="fas fa-map-marker-alt me-2 text-secondary"></i> <a href="{% url 'contact' %}"
+                            class="text-white">C.G Road, Ahmedabad</a></small>
+                    <small class="me-3"><i class="fas fa-envelope me-2 text-secondary"></i><a href="{% url 'contact' %}"
+                            class="text-white">meetpidhadiya008@gmail.com</a></small>
+                </div>
+                <div class="top-link pe-2">
+                    <a href="{% url 'privacy_policy' %}" class="text-white"><small class="text-white mx-2">Privacy Policy</small>/</a>
+                    <a href="{% url 'terms_of_use' %}" class="text-white"><small class="text-white mx-2">Terms of Use</small>/</a>
+                    <a href="{% url 'refunds' %}" class="text-white"><small class="text-white ms-2">Refunds</small></a>
+                </div>
+            </div>
+        </div>
+        <div class="container px-0">
+            <nav class="navbar navbar-light navbar-expand-xl">
+                <a href="{% url 'index' %}" class="navbar-brand d-flex align-items-center gap-2">
+                    <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white shadow-sm"
+                          style="width: 38px; height: 38px; background: linear-gradient(135deg, #72b800, #ffb524);">
+                        <i class="fas fa-leaf"></i>
+                    </span>
+                    <h1 class="display-6 mb-0 brand-wordmark">Fruitables<span class="brand-dot"></span></h1>
+                </a>
+                <div class="d-flex align-items-center gap-2 order-xl-3 ms-auto ms-xl-2 me-2 me-xl-0">
+                    <button type="button"
+                            id="site-theme-toggle"
+                            class="btn nav-action-pill site-theme-toggle-btn border-0 px-2 px-sm-3 d-inline-flex align-items-center gap-1"
+                            aria-label="Toggle Day and Night mode"
+                            aria-pressed="false"
+                            title="Switch to Night (Dark) Mode">
+                        <i class="fas fa-moon text-primary"></i>
+                        <span class="theme-label d-none d-sm-inline small fw-bold">Night</span>
+                    </button>
+                    <button class="navbar-toggler py-2 px-3 rounded-3 border-0 bg-light" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#navbarCollapse">
+                        <span class="fa fa-bars text-primary"></span>
+                    </button>
+                </div>
+                <div class="collapse navbar-collapse" id="navbarCollapse">
+                    <div class="navbar-nav mx-auto">
+                        <a href="{% url 'index' %}"
+                            class="nav-item nav-link {% if request.resolver_match.url_name == 'index' %}active{% endif %}">
+                            Home
+                        </a>
+
+                        <a href="{% url 'shop' %}"
+                            class="nav-item nav-link {% if request.resolver_match.url_name == 'shop' or request.resolver_match.url_name == 'search' %}active{% endif %}">
+                            Shop
+                        </a>
+                        <a href="{% url 'shop_detail' %}"
+                            class="nav-item nav-link {% if request.resolver_match.url_name == 'shop_detail' %}active{% endif %}">
+                            Shop Detail
+                        </a>
+
+                        <div class="nav-item dropdown">
+                            <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">
+                                Pages
+                            </a>
+
+                            <div class="dropdown-menu m-0 rounded-3">
+                                <a href="{% url 'cart' %}"
+                                    class="dropdown-item {% if request.resolver_match.url_name == 'cart' %}active{% endif %}">
+                                    Cart
+                                </a>
+
+                                <a href="{% url 'checkout' %}"
+                                    class="dropdown-item {% if request.resolver_match.url_name == 'chackout' or request.resolver_match.url_name == 'checkout' %}active{% endif %}">
+                                    Checkout
+                                </a>
+
+                                <a href="{% url 'testimonial' %}"
+                                    class="dropdown-item {% if request.resolver_match.url_name == 'testimonial' %}active{% endif %}">
+                                    Testimonial
+                                </a>
+                            </div>
+                        </div>
+
+                        <a href="{% url 'contact' %}"
+                            class="nav-item nav-link {% if request.resolver_match.url_name == 'contact' %}active{% endif %}">
+                            Contact
+                        </a>
+                    </div>
+                    <div class="d-flex m-3 me-0 align-items-center gap-2">
+                        <!-- Wishlist Icon -->
+                        <a href="{% url 'wishlist' %}" id="nav-wishlist-link" class="position-relative nav-action-pill me-1 my-auto text-decoration-none" title="Wishlist">
+                            <i id="nav-wishlist-icon"
+                               class="{% if wishlist_count > 0 %}fas text-danger{% else %}far text-muted{% endif %} fa-heart fs-5">
+                            </i>
+                            <span id="nav-wishlist-badge"
+                                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger {% if wishlist_count <= 0 %}d-none{% endif %}">
+                                {{ wishlist_count }}
+                            </span>
+                        </a>
+                        <!-- Cart Basket Icon -->
+                        <a href="{% url 'cart' %}" id="nav-cart-link" class="position-relative nav-action-pill me-1 my-auto text-decoration-none" title="Shopping Basket">
+                            <i class="fa fa-shopping-bag fs-5 text-primary"></i>
+                            <span id="nav-cart-badge"
+                                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-secondary text-dark {% if cart_count <= 0 %}d-none{% endif %}">
+                                {{ cart_count }}
+                            </span>
+                        </a>
+                        {% if request.session.user_id %}
+
+                        <div class="nav-item dropdown my-auto">
+                            <a class="nav-link dropdown-toggle p-0 nav-action-pill" href="#" id="userDropdown" role="button"
+                                data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-user fs-5 text-primary"></i>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                                <li>
+                                    <a class="dropdown-item" href="{% url 'profile' %}">
+                                        <i class="bi bi-person me-1"></i> Profile &amp; Orders
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item text-success fw-semibold" href="{% url 'profile' %}#wallet">
+                                        <i class="fas fa-wallet me-1"></i> Wallet: ₹{{ wallet_balance|floatformat:2 }}
+                                    </a>
+                                </li>
+                                <li>
+                                    <hr class="dropdown-divider">
+                                </li>
+                                <li>
+                                    <form method="post" action="{% url 'logout' %}" class="m-0">
+                                        {% csrf_token %}
+                                        <button type="submit" class="dropdown-item text-danger">
+                                            <i class="bi bi-box-arrow-right me-1"></i> Logout
+                                        </button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+
+                        {% else %}
+
+                        <div class="nav-item dropdown my-auto">
+                            <a class="nav-link dropdown-toggle p-0 nav-action-pill" href="#" id="guestDropdown" role="button"
+                                data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-user fs-5 text-primary"></i>
+                            </a>
+                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="guestDropdown">
+                                <li>
+                                    <a class="dropdown-item" href="{% url 'login' %}">
+                                        Login
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{% url 'register' %}">
+                                        Signup
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+
+                        {% endif %}
+                    </div>
+                </div>
+            </nav>
+        </div>
+    </div>
+    <!-- Navbar End -->
+
+    {% block start %}
+
+    <!-- Modal Search Start -->
+    <div class="modal fade" id="searchModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-fullscreen">
+            <div class="modal-content rounded-0">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold" id="exampleModalLabel">Search by keyword</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body d-flex align-items-center">
+                    <form action="{% url 'search' %}" method="get" class="input-group w-75 mx-auto d-flex shadow-sm rounded-pill overflow-hidden">
+                        <input type="search" name="q" class="form-control p-3 border-0" placeholder="Search"
+                            aria-describedby="search-icon-1">
+                        <button type="submit" id="search-icon-1" class="input-group-text p-3 px-4 border-0 bg-primary text-white"><i class="fa fa-search"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Modal Search End -->
+
+    <!-- Hero Start -->
+    <div class="container-fluid py-5 mb-4 hero-header">
+        <div class="container py-4 py-lg-5 position-relative">
+            <div class="row g-5 align-items-center">
+                <div class="col-md-12 col-lg-7">
+                    <div class="hero-badge-pill mb-3">
+                        <i class="fas fa-seedling text-primary"></i>
+                        <span>100% Organic Foods &bull; 15–20 Min Express</span>
+                    </div>
+                    <h4 class="mb-2 text-secondary fw-bold">Farm-to-Door Freshness</h4>
+                    <h1 class="mb-4 display-3 fw-bold">Organic Veggies &amp; Fresh Fruits</h1>
+                    <p class="text-muted mb-4 fs-6" style="max-width: 540px;">
+                        Handpicked seasonal fruits, leafy greens, and organic herbs delivered crisp to your doorstep across Ahmedabad. Hover any item for 3D preview &amp; instant basket drop!
+                    </p>
+                    <div class="hero-search-shell" id="hero-search-shell">
+                        <form action="{% url 'search' %}" method="get" class="d-flex w-100 align-items-center">
+                            <label for="hero-search-input" id="hero-search-symbol"
+                                class="hero-search-trigger mb-0 ps-3 pe-2 text-primary d-flex align-items-center"
+                                title="Click to search products">
+                                <i class="fas fa-search"></i>
+                            </label>
+                            <input id="hero-search-input" class="form-control py-2 px-2 flex-grow-1"
+                                type="search" name="q" value="{{ src }}"
+                                placeholder="Search product">
+                            <button type="submit"
+                                class="btn btn-primary py-2 px-4 rounded-pill text-white fw-bold flex-shrink-0">Search</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="col-md-12 col-lg-5 position-relative">
+                    <div class="hero-float-chip chip-top d-none d-sm-inline-flex align-items-center gap-2">
+                        <i class="fas fa-bolt text-warning"></i>
+                        <span>Fresh Stock Refilled Daily</span>
+                    </div>
+                    <div id="carouselId" class="carousel slide position-relative hero-carousel-3d" data-bs-ride="carousel" data-bs-pause="false" data-bs-interval="4000">
+                        <div class="carousel-inner" role="listbox">
+                            <div class="carousel-item active rounded">
+                                <img src="{% static 'img/hero-img-1.png' %}"
+                                    class="img-fluid w-100 h-100 bg-secondary rounded" alt="Fruits">
+                                <a href="{% url 'shop' %}" class="btn px-4 py-2 text-white rounded">Fruits</a>
+                            </div>
+                            <div class="carousel-item rounded">
+                                <img src="{% static 'img/hero-img-2.jpg'%}" class="img-fluid w-100 h-100 rounded"
+                                    alt="Vegetables">
+                                <a href="{% url 'shop' %}" class="btn px-4 py-2 text-white rounded">Vegetables</a>
+                            </div>
+                        </div>
+                        <button class="carousel-control-prev" type="button" data-bs-target="#carouselId"
+                            data-bs-slide="prev">
+                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Previous</span>
+                        </button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#carouselId"
+                            data-bs-slide="next">
+                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Next</span>
+                        </button>
+                    </div>
+                    <div class="hero-float-chip chip-bottom d-none d-sm-inline-flex align-items-center gap-2">
+                        <i class="fas fa-shield-alt text-success"></i>
+                        <span>100% Quality Checked</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Hero End -->
+
+    <!-- Features Section Start -->
+    <div class="container-fluid featurs py-4">
+        <div class="container py-4">
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-3">
+                    <div class="featurs-item text-center rounded p-4">
+                        <div class="featurs-icon btn-square rounded-circle mb-4 mx-auto">
+                            <i class="fas fa-car-side fa-2x text-white"></i>
+                        </div>
+                        <div class="featurs-content text-center">
+                            <h5 class="fw-bold">Free Shipping</h5>
+                            <p class="mb-0 text-muted small">Free on orders over ₹500</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="featurs-item text-center rounded p-4">
+                        <div class="featurs-icon btn-square rounded-circle mb-4 mx-auto">
+                            <i class="fas fa-user-shield fa-2x text-white"></i>
+                        </div>
+                        <div class="featurs-content text-center">
+                            <h5 class="fw-bold">Secure Payment</h5>
+                            <p class="mb-0 text-muted small">100% secure payment</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="featurs-item text-center rounded p-4">
+                        <div class="featurs-icon btn-square rounded-circle mb-4 mx-auto">
+                            <i class="fas fa-exchange-alt fa-2x text-white"></i>
+                        </div>
+                        <div class="featurs-content text-center">
+                            <h5 class="fw-bold">30-Day Return</h5>
+                            <p class="mb-0 text-muted small">30-day money-back guarantee</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="featurs-item text-center rounded p-4">
+                        <div class="featurs-icon btn-square rounded-circle mb-4 mx-auto">
+                            <i class="fa fa-phone-alt fa-2x text-white"></i>
+                        </div>
+                        <div class="featurs-content text-center">
+                            <h5 class="fw-bold">24/7 Support</h5>
+                            <p class="mb-0 text-muted small">Fast 24/7 customer support</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Features Section End -->
+
+    <!-- Fruits Shop Start-->
+    <div class="container-fluid fruite py-5">
+        <div class="container py-4" id="home-products-area">
+            <div class="tab-class text-center">
+                <div class="row g-4 align-items-center mb-4">
+                    <div class="col-lg-4 text-start">
+                        <span class="badge bg-light text-primary border px-3 py-2 rounded-pill mb-2">
+                            <i class="fas fa-cube me-1"></i> Interactive 3D Showcase
+                        </span>
+                        <h1 class="fw-bold mb-0">Our All Products</h1>
+                    </div>
+                    <div class="col-lg-8 text-lg-end">
+                        <ul class="nav nav-pills d-inline-flex text-center mb-0 flex-wrap justify-content-lg-end">
+                            <li class="nav-item">
+                                <a class="d-flex m-1 py-2 px-3 rounded-pill home-ajax-cat {% if not request.GET.category %}active text-white{% endif %}"
+                                    href="{% url 'index' %}">
+                                    <span class="text-dark">All</span>
+                                </a>
+                            </li>
+                            {% for cat in cid|slice:":6" %}
+                            <li class="nav-item">
+                                <a class="d-flex m-1 py-2 px-3 rounded-pill home-ajax-cat {% if request.GET.category == cat.id|stringformat:'s' %}active text-white{% endif %}"
+                                    href="{% url 'index' %}?category={{ cat.id }}">
+                                    <i class="{{ cat.icon_class }} me-2 my-auto" style="color: {{ cat.icon_color }};"></i>{{ cat.name }}
+                                </a>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                <div class="tab-content">
+                    <div id="tab-1" class="tab-pane fade show p-0 active">
+                        <div class="row g-4">
+                            {% for i in pid %}
+                            {% if forloop.counter < 17 %}
+                            <div class="col-md-6 col-lg-4 col-xl-3 mb-3">
+                                <div class="rounded position-relative fruite-item h-100 product-card-box d-flex flex-column">
+                                    <div class="fruite-img">
+                                        <a href="{% url 'shop_detail' %}?new_products={{ i.id }}">
+                                            <img src="{{ i.products_image.url }}" class="img-fluid w-100 rounded-top"
+                                                style="height:220px; object-fit:cover;" alt="{{ i.products_name }}">
+                                        </a>
+                                        {% if i.is_in_stock %}
+                                        <span class="hover-drop-badge">
+                                            <i class="fas fa-apple-alt drop-fruit-dot"></i>
+                                            <i class="fas fa-shopping-basket"></i>
+                                            Drop to Basket
+                                        </span>
+                                        {% endif %}
+                                    </div>
+
+                                    <div class="text-dark bg-secondary px-3 py-1 rounded-pill position-absolute small fw-semibold shadow-sm"
+                                        style="top:12px; left:12px;">
+                                        {{ i.category.name }}
+                                    </div>
+
+                                    {% if not i.is_in_stock %}
+                                    <div class="badge bg-danger position-absolute px-2 py-1 rounded-pill" style="top:12px; right:12px;">
+                                        Sold Out
+                                    </div>
+                                    {% endif %}
+
+                                    <div class="p-4 border-top-0 rounded-bottom d-flex flex-column flex-grow-1">
+                                        <h5 class="product-title-clamp fw-bold">
+                                            <a href="{% url 'shop_detail' %}?new_products={{ i.id }}" class="text-dark text-decoration-none">{{ i.products_name }}</a>
+                                        </h5>
+
+                                        <!-- Weight Variant Pills -->
+                                        <div class="d-flex flex-wrap gap-1 my-2 justify-content-center">
+                                            {% for v in i.variants.all %}
+                                            <button type="button"
+                                                class="btn btn-sm py-0 px-2 rounded-pill variant-pill-btn {% if v.is_default %}btn-primary text-white active{% else %}btn-outline-secondary{% endif %}"
+                                                data-variant-id="{{ v.id }}"
+                                                data-variant-label="{{ v.label }}"
+                                                data-variant-price="{{ v.price }}">
+                                                {{ v.label }}
+                                            </button>
+                                            {% endfor %}
+                                        </div>
+
+                                        <!-- Price -->
+                                        <p class="text-dark fs-5 fw-bold mb-2 mt-auto product-price-display">₹{{ i.products_price }}</p>
+
+                                        <!-- Buttons Row -->
+                                        <div class="d-flex align-items-center mt-1">
+                                            {% include "_cart_action_btn.html" with product=i %}
+
+                                            <button type="button" class="btn border border-secondary rounded-circle ms-auto wishlist-btn
+                                                {% if i.id in wishlist_ids %}text-danger{% else %}text-muted{% endif %}"
+                                                data-product-id="{{ i.id }}" title="Toggle Wishlist">
+                                                <i class="{% if i.id in wishlist_ids %}fas{% else %}far{% endif %} fa-heart"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Fruits Shop End-->
+
+    <!-- Vegetable Shop Start -->
+    <div class="container-fluid vesitable py-5">
+        <div class="container py-4">
+            <h1 class="mb-2 fw-bold">Fresh Organic Vegetables</h1>
+            <p class="text-muted small mb-0">Crisp greens and root harvests delivered straight from partner farms.</p>
+
+            <div class="owl-carousel vegetable-carousel justify-content-center">
+                {% for i in product_veg %}
+                <div class="rounded position-relative vesitable-item bg-white d-flex flex-column product-card-box">
+                    <div class="vesitable-img">
+                        <a href="{% url 'shop_detail' %}?new_products={{ i.id }}">
+                            <img src="{{ i.products_image.url }}" class="img-fluid w-100 rounded-top"
+                                style="height:220px; object-fit:cover;" alt="{{ i.products_name }}">
+                        </a>
+                        {% if i.is_in_stock %}
+                        <span class="hover-drop-badge">
+                            <i class="fas fa-carrot drop-fruit-dot"></i>
+                            <i class="fas fa-shopping-basket"></i>
+                            Drop to Basket
+                        </span>
+                        {% endif %}
+                    </div>
+                    <div class="text-white bg-primary px-3 py-1 rounded-pill position-absolute small fw-semibold shadow-sm"
+                        style="top: 12px; right: 12px;">
+                        {{ i.category.name }}
+                    </div>
+                    {% if not i.is_in_stock %}
+                    <div class="badge bg-danger position-absolute px-2 py-1 rounded-pill" style="top: 12px; left: 12px;">Sold Out</div>
+                    {% endif %}
+                    <div class="p-4 rounded-bottom d-flex flex-column flex-grow-1">
+                        <h4 class="product-title-clamp fw-bold">
+                            <a href="{% url 'shop_detail' %}?new_products={{ i.id }}" class="text-dark text-decoration-none">{{ i.products_name }}</a>
+                        </h4>
+                        <p class="text-muted small mb-2 product-desc-clamp">
+                            {{ i.products_discription|default:"Fresh farm organic vegetable"|truncatewords:10 }}
+                        </p>
+                        <div class="d-flex flex-wrap gap-1 mb-2">
+                            {% for v in i.variants.all %}
+                            <button type="button"
+                                class="btn btn-sm py-0 px-2 rounded-pill variant-pill-btn {% if v.is_default %}btn-primary text-white active{% else %}btn-outline-secondary{% endif %}"
+                                data-variant-id="{{ v.id }}"
+                                data-variant-label="{{ v.label }}"
+                                data-variant-price="{{ v.price }}">
+                                {{ v.label }}
+                            </button>
+                            {% endfor %}
+                        </div>
+                        <div class="mt-auto">
+                            <p class="text-dark fs-5 fw-bold mb-2 product-price-display">₹{{ i.products_price }}</p>
+                            <div class="d-flex align-items-center">
+                                {% include "_cart_action_btn.html" with product=i %}
+                                <button type="button" class="btn border border-secondary rounded-circle ms-auto wishlist-btn
+                                    {% if i.id in wishlist_ids %}text-danger{% else %}text-muted{% endif %}"
+                                    data-product-id="{{ i.id }}" title="Toggle Wishlist">
+                                    <i class="{% if i.id in wishlist_ids %}fas{% else %}far{% endif %} fa-heart"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-center">No vegetables found</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <!-- Vegetable Shop End -->
+
+    <!-- Banner Section Start-->
+    <div class="container px-3 px-md-0 my-5">
+        <div class="container-fluid banner p-4 p-lg-5">
+            <div class="row g-4 align-items-center">
+                <div class="col-lg-6">
+                    <div class="py-3">
+                        <span class="badge bg-white text-dark rounded-pill px-3 py-2 mb-3 fw-bold shadow-sm">
+                            <i class="fas fa-award text-warning me-1"></i> Today's Featured Pick
+                        </span>
+                        <h1 class="display-3 text-white fw-bold">Fresh Exotic Fruits</h1>
+                        <p class="fw-normal display-4 text-dark mb-3">in Our Store</p>
+                        <p class="mb-4 text-dark">
+                            {% if banner_product and banner_product.products_discription %}
+                                {{ banner_product.products_discription }}
+                            {% else %}
+                                Fresh, crisp and naturally sweet farm-picked apples delivered straight to your doorstep.
+                            {% endif %}
+                        </p>
+                        {% if banner_product and banner_product.is_in_stock %}
+                        <form method="post" action="{% url 'buy_now' banner_product.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit"
+                                class="banner-btn btn border-2 border-white bg-white rounded-pill text-dark py-3 px-5 fw-bold shadow">BUY</button>
+                        </form>
+                        {% else %}
+                        <a href="{% url 'shop' %}"
+                            class="banner-btn btn border-2 border-white bg-white rounded-pill text-dark py-3 px-5 fw-bold shadow">BUY</a>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="position-relative text-center">
+                        <img src="{% static 'img/baner-1.png' %}" class="img-fluid w-100 rounded" alt="{{ banner_product.products_name|default:'Fresh Apples' }}">
+                        <div class="d-flex align-items-center justify-content-center bg-white rounded-circle position-absolute shadow-lg"
+                            style="width: 140px; height: 140px; top: 10px; left: 10px; border: 4px solid rgba(129, 196, 8, 0.25);">
+                            <div class="d-flex align-items-center gap-1">
+                                <span class="fw-bold text-dark" style="font-size: 46px; line-height: 1;">1</span>
+                                <div class="d-flex flex-column text-start lh-1">
+                                    <span id="banner-apple-price" class="h4 fw-bold text-primary mb-0">
+                                        ₹{{ live_stats.banner_price|default:"350" }}
+                                    </span>
+                                    <span class="small text-muted fw-semibold">kg</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Banner Section End -->
+
+    <!-- Bestseller Products Start -->
+    <div class="container-fluid py-5">
+        <div class="container py-4">
+            <div class="text-center mx-auto mb-5" style="max-width: 700px;">
+                <span class="badge bg-light text-primary border px-3 py-2 rounded-pill mb-2">Most Loved</span>
+                <h1 class="display-4 fw-bold">Bestseller Products</h1>
+                <p class="text-muted">Customer favorites picked fresh every morning at unbeatable prices.</p>
+            </div>
+            <div class="row g-4">
+                {% for p in bestseller_products %}
+                <div class="col-lg-6 col-xl-4">
+                    <div class="p-4 rounded bestseller-card h-100">
+                        <div class="row align-items-center">
+                            <div class="col-5 text-center">
+                                <a href="{% url 'shop_detail' %}?new_products={{ p.id }}">
+                                    <img src="{{ p.products_image.url }}" class="img-fluid rounded-circle shadow-sm"
+                                        style="width:120px; height:120px; object-fit:cover;" alt="{{ p.products_name }}">
+                                </a>
+                            </div>
+                            <div class="col-7">
+                                <a href="{% url 'shop_detail' %}?new_products={{ p.id }}" class="h5 text-dark text-decoration-none fw-bold">{{ p.products_name }}</a>
+                                <div class="d-flex align-items-center flex-wrap gap-1 my-2">
+                                    {% for slot in p.star_slots %}
+                                        {% if slot == 'full' %}
+                                            <i class="fas fa-star text-secondary small"></i>
+                                        {% elif slot == 'half' %}
+                                            <i class="fas fa-star-half-alt text-secondary small"></i>
+                                        {% else %}
+                                            <i class="far fa-star text-secondary small"></i>
+                                        {% endif %}
+                                    {% endfor %}
+                                    {% if p.review_count > 0 %}
+                                    <span class="small text-muted ms-1 fw-semibold">{{ p.average_rating }} ({{ p.review_count }})</span>
+                                    {% endif %}
+                                </div>
+                                <h4 class="mb-3 fw-bold text-primary">₹{{ p.products_price }}</h4>
+                                {% include "_cart_action_btn.html" with product=p %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    <!-- Bestseller Products End -->
+
+    <!-- Fact Start -->
+    <div class="container-fluid py-5">
+        <div class="container">
+            <div class="counter-shell p-4 p-md-5 rounded">
+                <div class="row g-4 justify-content-center">
+                    <div class="col-md-6 col-lg-6 col-xl-3">
+                        <div class="counter bg-white rounded p-4 p-xl-5">
+                            <i class="fa fa-users text-secondary"></i>
+                            <h4>Satisfied Customers</h4>
+                            <h1 id="stat-customers">{{ live_stats.satisfied_customers }}</h1>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-6 col-xl-3">
+                        <div class="counter bg-white rounded p-4 p-xl-5">
+                            <i class="fa fa-award text-secondary"></i>
+                            <h4>Quality of Service</h4>
+                            <h1 id="stat-service">{{ live_stats.quality_of_service }}%</h1>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-6 col-xl-3">
+                        <div class="counter bg-white rounded p-4 p-xl-5">
+                            <i class="fa fa-certificate text-secondary"></i>
+                            <h4>Quality Certificates</h4>
+                            <h1 id="stat-certificates">{{ live_stats.quality_certificates }}</h1>
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-6 col-xl-3">
+                        <div class="counter bg-white rounded p-4 p-xl-5">
+                            <i class="fa fa-apple-alt text-secondary"></i>
+                            <h4>Available Products</h4>
+                            <h1 id="stat-products">{{ live_stats.available_products }}</h1>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Fact End -->
+
+    <!-- Testimonial Start -->
+    {% include "_testimonials.html" %}
+    <!-- Testimonial End -->
+
+    {% endblock %}
+
+    <!-- Footer Start -->
+    <div class="container-fluid bg-dark text-white-50 footer pt-5 mt-5">
+        <div class="container py-5">
+            <div class="pb-4 mb-4" style="border-bottom: 1px solid rgba(255, 181, 36, 0.35);">
+                <div class="row g-4 align-items-center">
+                    <div class="col-lg-3">
+                        <a href="{% url 'index' %}" class="text-decoration-none">
+                            <h1 class="text-primary mb-0 fw-bold">Fruitables</h1>
+                            <p class="text-secondary mb-0">Fresh organic grocery</p>
+                        </a>
+                    </div>
+                    <div class="col-lg-6">
+                        <form id="footer-newsletter-form" method="post" action="{% url 'subscribe_newsletter' %}" class="position-relative mx-auto">
+                            {% csrf_token %}
+                            <input class="form-control border-0 w-100 py-3 px-4 rounded-pill" type="email"
+                                name="newsletter_email" placeholder="Your Email" required>
+                            <button type="submit"
+                                class="btn btn-primary border-0 py-3 px-4 position-absolute rounded-pill text-white"
+                                style="top: 0; right: 0;">Subscribe Now</button>
+                        </form>
+                    </div>
+                    <div class="col-lg-3">
+                        <div class="d-flex justify-content-lg-end pt-2">
+                            <a class="btn btn-outline-secondary me-2 btn-md-square rounded-circle" href="{% url 'contact' %}" title="Contact Us" aria-label="Contact Us"><i
+                                    class="fas fa-envelope"></i></a>
+                            <a class="btn btn-outline-secondary me-2 btn-md-square rounded-circle" href="{% url 'testimonial' %}" title="Testimonials" aria-label="Testimonials"><i
+                                    class="fas fa-comments"></i></a>
+                            <a class="btn btn-outline-secondary me-2 btn-md-square rounded-circle" href="{% url 'shop' %}" title="Shop Fresh" aria-label="Shop"><i
+                                    class="fas fa-store"></i></a>
+                            <a class="btn btn-outline-secondary btn-md-square rounded-circle" href="https://www.linkedin.com/company/codevibeinnovation/?originalSubdomain=in" target="_blank" rel="noopener" title="LinkedIn" aria-label="LinkedIn"><i
+                                    class="fab fa-linkedin-in"></i></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row g-5">
+                <div class="col-lg-3 col-md-6">
+                    <div class="footer-item">
+                        <h4 class="text-light mb-3">Why People Like us!</h4>
+                        <p class="mb-3">Farm-fresh seasonal fruits, organic vegetables, and everyday herbs handpicked daily and delivered fresh across Ahmedabad in 15–20 minutes.</p>
+                        <div id="footer-about-more" class="d-none small mb-3" style="color: rgba(255, 255, 255, 0.85); line-height: 1.65;">
+                            Every harvest is hand-sorted each morning, restocked daily at 12:05 AM, and packed hygienically for farm-to-door freshness. Enjoy free delivery on orders ₹500+, live 4-step order tracking, 30-day refunds, and instant Fruitables Wallet credits.
+                        </div>
+                        <button type="button"
+                                id="footer-read-more-btn"
+                                class="btn border-secondary py-2 px-4 rounded-pill text-primary"
+                                aria-expanded="false"
+                                aria-controls="footer-about-more">Read More</button>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                    <div class="d-flex flex-column text-start footer-item">
+                        <h4 class="text-light mb-3">Shop Info</h4>
+                        <a class="btn-link" href="{% url 'contact' %}">About Us</a>
+                        <a class="btn-link" href="{% url 'contact' %}">Contact Us</a>
+                        <a class="btn-link" href="{% url 'privacy_policy' %}">Privacy Policy</a>
+                        <a class="btn-link" href="{% url 'terms_of_use' %}">Terms &amp; Conditions</a>
+                        <a class="btn-link" href="{% url 'refunds' %}">Refunds Policy</a>
+                        <a class="btn-link" href="{% url 'contact' %}#faq-section">FAQs &amp; Help</a>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                    <div class="d-flex flex-column text-start footer-item">
+                        <h4 class="text-light mb-3">Account</h4>
+                        <a class="btn-link" href="{% url 'profile' %}">My Account</a>
+                        <a class="btn-link" href="{% url 'shop_detail' %}">Shop Details</a>
+                        <a class="btn-link" href="{% url 'cart' %}">Shopping Cart</a>
+                        <a class="btn-link" href="{% url 'wishlist' %}">Wishlist</a>
+                        <a class="btn-link" href="{% url 'all_orders' %}">Order History</a>
+                        <a class="btn-link" href="{% url 'refunds' %}">Refunds &amp; Tracking</a>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6">
+                    <div class="footer-item">
+                        <h4 class="text-light mb-3">Contact</h4>
+                        <p>Address: Code Vibe Innovation, Samudra Complex, C.G Road, Ahmedabad</p>
+                        <p>Email: meetpidhadiya008@gmail.com</p>
+                        <p>Phone: +91 6355971775</p>
+                        <p>Payment Accepted</p>
+                        <img src="{% static 'img/payment.png' %}" class="img-fluid" alt="Accepted Payment Methods">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Footer End -->
+
+    <!-- Copyright Start -->
+    <div class="container-fluid copyright bg-dark py-4">
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6 text-center text-md-start mb-3 mb-md-0">
+                    <span class="text-light"><a href="{% url 'index' %}"><i class="fas fa-copyright text-light me-2"></i>Fruitables</a>,
+                        All rights reserved.</span>
+                </div>
+                <div class="col-md-6 my-auto text-center text-md-end text-white">
+                    Designed By <a class="border-bottom" href="https://github.com/">Meet Pidhadiya</a> Distributed
+                    By <a class="border-bottom"
+                        href="https://www.linkedin.com/company/codevibeinnovation/?originalSubdomain=in">Code Vibe
+                        Innovation</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Copyright End -->
+
+    <!-- JavaScript Libraries -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{% static 'lib/easing/easing.min.js' %}"></script>
+    <script src="{% static 'lib/waypoints/waypoints.min.js' %}"></script>
+    <script src="{% static 'lib/lightbox/js/lightbox.min.js' %}"></script>
+
+    <!-- Owl Carousel must load BEFORE main.js (main.js initialises the carousels and the quantity buttons) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/owl.carousel.min.js"></script>
+
+    <!-- Template Javascript -->
+    <script src="{% static 'js/main.js' %}?v=20261216e"></script>
+
+    <!-- Toast notification container -->
+    <div id="fruitables-toast"
+         class="position-fixed px-4 py-3 rounded-pill shadow-lg text-white fw-semibold d-none"
+         style="z-index: 99999; bottom: 84px; right: 24px; background-color: #72b800; transition: opacity .3s;">
+    </div>
+
+    {{ cart_map|json_script:"fruitables-cart-state" }}
+    <script>
+        window.FRUITABLES_CART_MAP = {};
+        (function () {
+            var stateEl = document.getElementById("fruitables-cart-state");
+            if (stateEl) {
+                try {
+                    window.FRUITABLES_CART_MAP = JSON.parse(stateEl.textContent || "{}") || {};
+                } catch (e) {
+                    window.FRUITABLES_CART_MAP = {};
+                }
+            }
+        })();
+
+        window.getCartEntryForProduct = function (productId, variantLabel) {
+            var map = window.FRUITABLES_CART_MAP || {};
+            var pid = String(productId || "");
+            var lbl = String(variantLabel || "").trim().toLowerCase();
+            if (lbl && map[pid + "__" + lbl]) {
+                return map[pid + "__" + lbl];
+            }
+            if (!lbl && map[pid + "__"]) {
+                return map[pid + "__"];
+            }
+            return null;
+        };
+
+        window.syncCartSteppers = function () {
+            document.querySelectorAll(".cart-action-slot").forEach(function (slot) {
+                var productId = slot.dataset.productId;
+                var card = slot.closest(".product-card-box");
+                var activePill = card ? card.querySelector(".variant-pill-btn.active") : null;
+                var variantLabel = slot.dataset.activeVariant
+                    || (activePill ? activePill.dataset.variantLabel : "")
+                    || slot.dataset.defaultVariant
+                    || "";
+                if (activePill && activePill.dataset.variantLabel) {
+                    variantLabel = activePill.dataset.variantLabel;
+                    slot.dataset.activeVariant = variantLabel;
+                }
+                var entry = window.getCartEntryForProduct(productId, variantLabel);
+                var addBtn = slot.querySelector(".add-to-cart-btn");
+                var stepper = slot.querySelector(".cart-qty-stepper");
+                var qtySpan = stepper ? stepper.querySelector(".stepper-qty") : null;
+
+                if (addBtn && variantLabel) {
+                    addBtn.dataset.variantLabel = variantLabel;
+                }
+
+                if (entry && entry.quantity > 0) {
+                    if (addBtn) addBtn.classList.add("d-none");
+                    if (stepper) {
+                        stepper.classList.remove("d-none");
+                        stepper.classList.add("d-inline-flex");
+                    }
+                    if (qtySpan) qtySpan.textContent = entry.quantity;
+                    slot.dataset.itemId = entry.item_id || "";
+                    if (entry.variant_label) slot.dataset.activeVariant = entry.variant_label;
+                } else {
+                    if (addBtn) addBtn.classList.remove("d-none");
+                    if (stepper) {
+                        stepper.classList.add("d-none");
+                        stepper.classList.remove("d-inline-flex");
+                    }
+                    delete slot.dataset.itemId;
+                }
+            });
+            document.dispatchEvent(new CustomEvent("fruitables:cart-map-updated", { detail: { cart_map: window.FRUITABLES_CART_MAP } }));
+        };
+
+        function showToast(msg, isError) {
+            var toast = document.getElementById("fruitables-toast");
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.style.backgroundColor = isError ? "#dc3545" : "#1b4332";
+            toast.classList.remove("d-none");
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(function () {
+                toast.classList.add("d-none");
+            }, 2500);
+        }
+
+        function updateNavbarCartCount(count) {
+            var badge = document.getElementById("nav-cart-badge");
+            if (!badge) return;
+            badge.textContent = count;
+            if (count > 0) {
+                badge.classList.remove("d-none");
+            } else {
+                badge.classList.add("d-none");
+            }
+        }
+
+        function updateNavbarWishlistCount(count) {
+            var icon = document.getElementById("nav-wishlist-icon");
+            var badge = document.getElementById("nav-wishlist-badge");
+            if (icon) {
+                if (count > 0) {
+                    icon.classList.remove("far", "text-muted");
+                    icon.classList.add("fas", "text-danger");
+                } else {
+                    icon.classList.remove("fas", "text-danger");
+                    icon.classList.add("far", "text-muted");
+                }
+            }
+            if (badge) {
+                badge.textContent = count;
+                if (count > 0) {
+                    badge.classList.remove("d-none");
+                } else {
+                    badge.classList.add("d-none");
+                }
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function() {
+            window.syncCartSteppers();
+
+            // WEIGHT VARIANT SWITCHING ON PRODUCT CARDS
+            document.addEventListener("click", function(e) {
+                var pill = e.target.closest(".variant-pill-btn");
+                if (!pill) return;
+                e.preventDefault();
+                var card = pill.closest(".product-card-box");
+                if (!card) return;
+                card.querySelectorAll(".variant-pill-btn").forEach(function(b) {
+                    b.classList.remove("btn-primary", "text-white", "active");
+                    b.classList.add("btn-outline-secondary");
+                });
+                pill.classList.remove("btn-outline-secondary");
+                pill.classList.add("btn-primary", "text-white", "active");
+
+                var priceEl = card.querySelector(".product-price-display");
+                if (priceEl && pill.dataset.variantPrice) {
+                    priceEl.textContent = "₹" + pill.dataset.variantPrice;
+                }
+                var slot = card.querySelector(".cart-action-slot");
+                if (slot && pill.dataset.variantLabel) {
+                    slot.dataset.activeVariant = pill.dataset.variantLabel;
+                }
+                var cartBtn = card.querySelector(".add-to-cart-btn");
+                if (cartBtn) {
+                    if (pill.dataset.variantId) cartBtn.dataset.variantId = pill.dataset.variantId;
+                    if (pill.dataset.variantLabel) cartBtn.dataset.variantLabel = pill.dataset.variantLabel;
+                }
+                window.syncCartSteppers();
+            });
+
+            // ADD TO CART (delegated so owl-carousel cloned items also work)
+            document.addEventListener("click", function(e) {
+                var btn = e.target.closest(".add-to-cart-btn");
+                if (!btn) return;
+                e.preventDefault();
+                if (btn.dataset.inFlight === "1") return;
+                var productId = btn.dataset.productId;
+                var slot = btn.closest(".cart-action-slot");
+                var payload = { product_id: productId };
+                if (btn.dataset.variantId) payload.variant_id = btn.dataset.variantId;
+                var vLbl = (slot && slot.dataset.activeVariant) || btn.dataset.variantLabel;
+                if (vLbl) payload.variant_label = vLbl;
+
+                btn.dataset.inFlight = "1";
+                if (typeof window.triggerCartMotionPause === "function") {
+                    window.triggerCartMotionPause(7000);
+                }
+                var inVegCarousel = Boolean(btn.closest(".vegetable-carousel"));
+                if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
+                    window.setVegCarouselBusy(true);
+                }
+                fetch("/add_to_cart/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": getCookie("csrftoken")
+                    },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === "login_required") {
+                        window.location.href = "/login";
+                    } else if (data.status === "out_of_stock") {
+                        showToast(data.message || "Out of stock!", true);
+                    } else if (data.status === "added") {
+                        updateNavbarCartCount(data.cart_count);
+                        showToast("Added " + (data.variant_label ? "(" + data.variant_label + ") " : "") + "to cart!");
+                        document.dispatchEvent(new CustomEvent("fruitables:cart-added", { detail: { button: btn, data: data } }));
+                        if (data.cart_map) {
+                            window.FRUITABLES_CART_MAP = data.cart_map;
+                        }
+                        window.syncCartSteppers();
+                        if (btn.dataset.reloadOnAdd === "1") {
+                            window.location.reload();
+                        }
+                    }
+                })
+                .finally(function () {
+                    delete btn.dataset.inFlight;
+                    if (typeof window.triggerCartMotionPause === "function") {
+                        window.triggerCartMotionPause(7000);
+                    }
+                    if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
+                        window.setVegCarouselBusy(false);
+                    }
+                });
+            });
+
+            // INLINE + / - CART QUANTITY STEPPER (delegated across cards, carousels, detail, wishlist)
+            document.addEventListener("click", function(e) {
+                var stepBtn = e.target.closest(".stepper-plus, .stepper-minus");
+                if (!stepBtn) return;
+                e.preventDefault();
+                var slot = stepBtn.closest(".cart-action-slot, #detail-cart-stepper");
+                if (!slot || slot.dataset.inFlight === "1") return;
+                var productId = slot.dataset.productId;
+                if (!productId) return;
+                var action = stepBtn.classList.contains("stepper-plus") ? "increase" : "decrease";
+                var variantLabel = slot.dataset.activeVariant || slot.dataset.defaultVariant || "";
+                var itemId = slot.dataset.itemId || "";
+
+                slot.dataset.inFlight = "1";
+                stepBtn.disabled = true;
+                if (typeof window.triggerCartMotionPause === "function") {
+                    window.triggerCartMotionPause(7000);
+                }
+                var inVegCarousel = Boolean(slot.closest(".vegetable-carousel"));
+                if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
+                    window.setVegCarouselBusy(true);
+                }
+
+                var fd = new FormData();
+                if (itemId) fd.append("item_id", itemId);
+                if (variantLabel) fd.append("variant", variantLabel);
+
+                fetch("/cart/update/" + productId + "/" + action + "/", {
+                    method: "POST",
+                    headers: {
+                        "X-Requested-With": "XMLHttpRequest",
+                        "X-CSRFToken": getCookie("csrftoken")
+                    },
+                    body: fd
+                })
+                .then(function(res) {
+                    if (res.status === 401) {
+                        window.location.href = "/login";
+                        return null;
+                    }
+                    return res.json();
+                })
+                .then(function(data) {
+                    if (!data) return;
+                    if (data.status === "login_required") {
+                        window.location.href = "/login";
+                        return;
+                    }
+                    if (typeof data.cart_count === "number") {
+                        updateNavbarCartCount(data.cart_count);
+                    }
+                    if (data.cart_map) {
+                        window.FRUITABLES_CART_MAP = data.cart_map;
+                    }
+                    if (data.status === "warning") {
+                        showToast(data.message || "Maximum quantity reached.", true);
+                    } else if (data.item_removed) {
+                        showToast("Removed from cart");
+                    } else if (action === "increase") {
+                        showToast("Quantity updated: " + data.item_qty);
+                    } else {
+                        showToast("Quantity updated: " + data.item_qty);
+                    }
+                    window.syncCartSteppers();
+                    document.dispatchEvent(new CustomEvent("fruitables:stepper-updated", { detail: { slot: slot, data: data } }));
+                })
+                .catch(function() {
+                    showToast("Unable to update cart right now.", true);
+                })
+                .finally(function() {
+                    delete slot.dataset.inFlight;
+                    stepBtn.disabled = false;
+                    if (typeof window.triggerCartMotionPause === "function") {
+                        window.triggerCartMotionPause(7000);
+                    }
+                    if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
+                        window.setVegCarouselBusy(false);
+                    }
+                });
+            });
+
+            // HOME PAGE AJAX CATEGORY FILTER (Our All Products - zero page refresh)
+            function loadHomeCategoryUrl(url, pushHistory) {
+                var area = document.getElementById("home-products-area");
+                if (!area) return;
+                area.style.opacity = "0.6";
+                fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+                    .then(function(res) { return res.text(); })
+                    .then(function(html) {
+                        var doc = new DOMParser().parseFromString(html, "text/html");
+                        var newArea = doc.getElementById("home-products-area");
+                        if (newArea) {
+                            area.innerHTML = newArea.innerHTML;
+                            if (pushHistory) window.history.pushState({}, "", url);
+                            if (typeof window.syncCartSteppers === "function") {
+                                window.syncCartSteppers();
+                            }
+                        }
+                    })
+                    .finally(function() {
+                        area.style.opacity = "1";
+                    });
+            }
+
+            document.addEventListener("click", function(e) {
+                var catLink = e.target.closest("#home-products-area a.home-ajax-cat");
+                if (!catLink) return;
+                e.preventDefault();
+                loadHomeCategoryUrl(catLink.getAttribute("href"), true);
+            });
+
+            window.addEventListener("popstate", function() {
+                if (document.getElementById("home-products-area")) {
+                    loadHomeCategoryUrl(window.location.href, false);
+                }
+            });
+
+            // WISHLIST (delegated so owl-carousel cloned items also work)
+            document.addEventListener("click", function(e) {
+                var btn = e.target.closest(".wishlist-btn");
+                if (!btn) return;
+                e.preventDefault();
+                var productId = btn.dataset.productId;
+                fetch("/add_to_wishlist/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": getCookie("csrftoken")
+                    },
+                    body: JSON.stringify({ product_id: productId })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === "login_required") {
+                        window.location.href = "/login";
+                        return;
+                    }
+                    document.querySelectorAll('.wishlist-btn[data-product-id="' + productId + '"]').forEach(function(el) {
+                        var icon = el.querySelector("i");
+                        if (data.status === "added") {
+                            el.classList.add("text-danger");
+                            el.classList.remove("text-muted");
+                            if (icon) {
+                                icon.classList.remove("far");
+                                icon.classList.add("fas");
+                            }
+                        } else if (data.status === "removed") {
+                            el.classList.remove("text-danger");
+                            el.classList.add("text-muted");
+                            if (icon) {
+                                icon.classList.remove("fas");
+                                icon.classList.add("far");
+                            }
+                        }
+                    });
+                    if (typeof data.wishlist_count === "number") {
+                        updateNavbarWishlistCount(data.wishlist_count);
+                    }
+                    if (data.status === "added") {
+                        showToast("Added to wishlist!");
+                    } else if (data.status === "removed") {
+                        showToast("Removed from wishlist");
+                    }
+                });
+            });
+        });
+
+        // Real-time refresh for banner price and home counters
+        function refreshHomeLiveStats() {
+            var priceEl = document.getElementById("banner-apple-price");
+            var custEl = document.getElementById("stat-customers");
+            if (!priceEl && !custEl) return;
+
+            fetch("/api/live-stats/")
+                .then(function(res) { return res.ok ? res.json() : null; })
+                .then(function(data) {
+                    if (!data) return;
+                    if (priceEl && data.banner_price !== undefined) {
+                        priceEl.textContent = "₹" + data.banner_price;
+                    }
+                    if (custEl && data.satisfied_customers !== undefined) {
+                        custEl.textContent = data.satisfied_customers;
+                    }
+                    var svcEl = document.getElementById("stat-service");
+                    if (svcEl && data.quality_of_service !== undefined) {
+                        svcEl.textContent = data.quality_of_service + "%";
+                    }
+                    var certEl = document.getElementById("stat-certificates");
+                    if (certEl && data.quality_certificates !== undefined) {
+                        certEl.textContent = data.quality_certificates;
+                    }
+                    var prodEl = document.getElementById("stat-products");
+                    if (prodEl && data.available_products !== undefined) {
+                        prodEl.textContent = data.available_products;
+                    }
+                })
+                .catch(function() {});
+        }
+
+        document.addEventListener("DOMContentLoaded", function() {
+            var footerReadMoreBtn = document.getElementById("footer-read-more-btn");
+            var footerAboutMore = document.getElementById("footer-about-more");
+            if (footerReadMoreBtn && footerAboutMore) {
+                footerReadMoreBtn.addEventListener("click", function() {
+                    var isHidden = footerAboutMore.classList.contains("d-none");
+                    footerAboutMore.classList.toggle("d-none", !isHidden);
+                    footerReadMoreBtn.textContent = isHidden ? "Read Less" : "Read More";
+                    footerReadMoreBtn.setAttribute("aria-expanded", isHidden ? "true" : "false");
+                });
+            }
+
+            var nlForm = document.getElementById("footer-newsletter-form");
+            if (nlForm) {
+                nlForm.addEventListener("submit", function(e) {
+                    e.preventDefault();
+                    fetch(nlForm.getAttribute("action") || "/newsletter/subscribe/", {
+                        method: "POST",
+                        headers: {
+                            "X-CSRFToken": getCookie("csrftoken"),
+                            "X-Requested-With": "XMLHttpRequest"
+                        },
+                        body: new FormData(nlForm)
+                    })
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (data.status === "subscribed") {
+                            nlForm.reset();
+                            if (typeof showToast === "function") showToast(data.message || "Subscribed! Thank you for joining Fruitables.");
+                        } else if (typeof showToast === "function") {
+                            showToast(data.message || "Please enter a valid email address.", true);
+                        }
+                    })
+                    .catch(function() {
+                        if (typeof showToast === "function") showToast("Unable to subscribe right now.", true);
+                    });
+                });
+            }
+            var heroSearchShell = document.getElementById("hero-search-shell");
+            var heroSearchInput = document.getElementById("hero-search-input");
+            if (heroSearchShell && heroSearchInput) {
+                heroSearchShell.addEventListener("click", function(e) {
+                    if (!e.target.closest('button[type="submit"]')) {
+                        heroSearchInput.focus();
+                    }
+                });
+            }
+
+            if (document.getElementById("banner-apple-price") || document.getElementById("stat-customers")) {
+                setInterval(refreshHomeLiveStats, 5000);
+                window.addEventListener("focus", refreshHomeLiveStats);
+            }
+        });
+
+        // CSRF
+        function getCookie(name) {
+            let cookieValue = null;
+            let cookies = document.cookie.split(";");
+            for (let cookie of cookies) {
+                cookie = cookie.trim();
+                if (cookie.startsWith(name + "=")) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                }
+            }
+            return cookieValue;
+        }
+    </script>
+    {% include "_fruity_bot_widget.html" %}
+    <script src="{% static 'js/fruity_bot.js' %}?v=20261209d"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+
+</html>

@@ -1,0 +1,62 @@
+{% extends "index.html" %}
+{% load static %}
+{% block start %}
+
+<!-- Single Page Header start -->
+<div class="container-fluid page-header py-5">
+    <h1 class="text-center text-white display-6 fw-bold">Terms of Use</h1>
+    <ol class="breadcrumb justify-content-center mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+        <li class="breadcrumb-item active text-white">Terms of Use</li>
+    </ol>
+</div>
+<!-- Single Page Header End -->
+
+<div class="container-fluid py-5">
+    <div class="container py-4">
+        <div class="bg-white rounded-4 p-4 p-md-5 shadow-sm border">
+            <h2 class="text-primary fw-bold mb-2">Terms &amp; Conditions of Use</h2>
+            <p class="text-muted mb-4">Welcome to Fruitables. By accessing or purchasing from our store, you agree to the following terms.</p>
+
+            <h5 class="fw-bold mt-4">1. Account Registration</h5>
+            <p class="text-muted">
+                Customers may register using a valid email address and a <strong>unique mobile phone number</strong>.
+                You are responsible for maintaining the confidentiality of your login credentials and all activity under your account.
+            </p>
+
+            <h5 class="fw-bold mt-4">2. Product Pricing &amp; Availability</h5>
+            <p class="text-muted">
+                All prices on Fruitables are listed in Indian Rupees (₹) and reflect real-time store pricing.
+                Fresh fruits, vegetables, and herbs are subject to seasonal availability. We reserve the right to update
+                prices or product stock at any time without prior notice.
+            </p>
+
+            <h5 class="fw-bold mt-4">3. Orders &amp; Payment Methods</h5>
+            <ul class="text-muted">
+                <li><strong>Online Payment:</strong> Available for all order amounts via Razorpay (UPI, Card, Net Banking, Pay Later).</li>
+                <li><strong>Cash On Delivery (COD):</strong> Available only for orders with a product subtotal up to <strong>₹500</strong>. Orders above ₹500 require Online Payment.</li>
+                <li>Free shipping applies on orders of ₹500 or more; orders below ₹500 carry a ₹50 delivery charge.</li>
+            </ul>
+
+            <h5 class="fw-bold mt-4">4. Cancellations &amp; Refunds</h5>
+            <p class="text-muted">
+                Customers can cancel eligible orders from the <a href="{% url 'refunds' %}">Refunds</a> page.
+                For any cancelled order paid via Online, Card, UPI, or any non-COD payment method, a full refund is
+                processed within <strong>30 days</strong>. See our <a href="{% url 'refunds' %}">Refunds Policy</a> for complete details.
+            </p>
+
+            <h5 class="fw-bold mt-4">5. Acceptable Use</h5>
+            <p class="text-muted">
+                You agree not to misuse the website, submit fraudulent orders, attempt unauthorized access, or disrupt site operations.
+            </p>
+
+            <h5 class="fw-bold mt-4">6. Contact Information</h5>
+            <p class="mb-0 text-muted">
+                Questions regarding these Terms of Use can be sent to <strong>meetpidhadiya008@gmail.com</strong>
+                or <strong>+91 6355971775</strong> (Samudra Complex, C.G Road, Ahmedabad).
+            </p>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

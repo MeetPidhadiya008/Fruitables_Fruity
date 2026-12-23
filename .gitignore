@@ -1,0 +1,33 @@
+# Environment & Secrets (NEVER commit real keys or passwords)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+myenv/
+
+# Local Databases & Generated Assets
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+qa_screenshots/
+media/bot_complaints/
+media/profile_pics/
+
+# Local CSV Exports
+csv files/
+
+# IDE / OS
+.vscode/
+.idea/
+.cursor/
+.DS_Store
+Thumbs.db
+.vercel/

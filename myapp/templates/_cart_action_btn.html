@@ -1,0 +1,27 @@
+{% if product.is_in_stock %}
+<div class="cart-action-slot d-inline-flex align-items-center"
+     data-product-id="{{ product.id }}"
+     data-default-variant="{{ product.default_variant_label }}">
+    <button type="button"
+       class="{{ btn_class|default:'btn border border-secondary rounded-pill px-3 text-primary' }} add-to-cart-btn"
+       data-product-id="{{ product.id }}"
+       data-variant-label="{{ product.default_variant_label }}"
+       {% if cart_refresh %}data-cart-refresh="1"{% endif %}>
+        <i class="fa fa-shopping-bag me-2 text-primary"></i> {{ btn_label|default:'Add to cart' }}
+    </button>
+    <div class="cart-qty-stepper d-none align-items-center rounded-pill border border-secondary"
+         role="group" aria-label="Cart quantity for {{ product.products_name }}">
+        <button type="button" class="btn btn-sm rounded-circle stepper-btn stepper-minus" aria-label="Decrease quantity">
+            <i class="fas fa-minus"></i>
+        </button>
+        <span class="stepper-qty fw-bold" aria-live="polite">1</span>
+        <button type="button" class="btn btn-sm rounded-circle stepper-btn stepper-plus" aria-label="Increase quantity">
+            <i class="fas fa-plus"></i>
+        </button>
+    </div>
+</div>
+{% else %}
+<button type="button" class="btn btn-secondary rounded-pill px-3" disabled>
+    Sold Out
+</button>
+{% endif %}

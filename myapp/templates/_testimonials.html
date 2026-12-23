@@ -1,0 +1,147 @@
+{% load static %}
+<div class="container-fluid testimonial py-5" id="our-testimonials-section">
+    <div class="container py-4">
+        <div class="testimonial-header text-center mb-4">
+            <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 mb-2">
+                <span class="badge bg-light text-primary border px-3 py-2 rounded-pill">Customer Love</span>
+                <span id="testimonial-count-badge" class="badge bg-primary text-white px-3 py-2 rounded-pill">
+                    {{ total_testimonials }} Verified Testimonials
+                </span>
+                <span class="badge bg-light text-dark border px-3 py-2 rounded-pill fw-semibold">
+                    <i class="fas fa-star text-secondary me-1"></i>{{ avg_rating }} Avg Rating
+                </span>
+            </div>
+            <h4 class="text-primary fw-bold">Our Testimonials</h4>
+            <h1 class="display-5 mb-4 text-dark fw-bold">What Our Clients Say!</h1>
+        </div>
+
+        <!-- Featured Owl Carousel -->
+        <div class="owl-carousel testimonial-carousel mb-5">
+            {% for t in testimonials_featured %}
+            <div class="testimonial-item p-4">
+                <div class="position-relative w-100 d-flex flex-column justify-content-between">
+                    <i class="fa fa-quote-right fa-2x text-secondary position-absolute"
+                        style="bottom: 24px; right: 0; opacity: 0.35;"></i>
+                    <div class="mb-4 pb-4 border-bottom">
+                        {% if t.product_tag %}
+                        <span class="badge testimonial-product-pill rounded-pill mb-2 px-3 py-1">
+                            <i class="fas fa-leaf me-1 text-primary"></i>{{ t.product_tag }}
+                        </span>
+                        {% endif %}
+                        <p class="mb-0 text-muted">
+                            "{{ t.quote }}"
+                        </p>
+                    </div>
+                    <div class="d-flex align-items-center flex-nowrap">
+                        <div class="rounded-circle overflow-hidden flex-shrink-0 shadow-sm testimonial-avatar-frame">
+                            {% if t.avatar_img %}
+                            <img src="{% static t.avatar_img %}" class="img-fluid rounded-circle"
+                                style="width: 78px; height: 78px; object-fit: cover;" alt="{{ t.customer_name }}">
+                            {% else %}
+                            <div class="testimonial-avatar-monogram d-flex align-items-center justify-content-center fw-bold"
+                                 style="{{ t.avatar_style }}">
+                                {{ t.initials }}
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="ms-4 d-block">
+                            <h4 class="text-dark fw-bold mb-1">{{ t.customer_name }}</h4>
+                            <p class="m-0 pb-2 text-muted small">{{ t.role_location }}</p>
+                            <div class="d-flex pe-4">
+                                <i class="fas fa-star text-secondary"></i>
+                                <i class="fas fa-star text-secondary"></i>
+                                <i class="fas fa-star text-secondary"></i>
+                                <i class="fas fa-star text-secondary"></i>
+                                <i class="fas fa-star {% if t.rating >= 5 %}text-secondary{% else %}text-muted{% endif %}"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Paginated Directory across ALL 450 Testimonials -->
+        <div id="testimonial-directory" class="testimonial-directory p-4 rounded-4" data-api-url="{% url 'testimonials_api' %}">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                <div>
+                    <h4 class="fw-bold mb-1 text-dark">All {{ total_testimonials }} Verified Customer Reviews</h4>
+                    <p id="testimonial-directory-status" class="text-muted small mb-0">
+                        Showing {{ testimonials_page.start_index }}–{{ testimonials_page.end_index }} of {{ testimonials_page.paginator.count }} verified testimonials (Page {{ testimonials_page.number }} of {{ testimonials_page.paginator.num_pages }})
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Filter testimonials by rating">
+                        <button type="button" class="btn btn-primary testimonial-filter-btn active" data-rating="">
+                            All ({{ total_testimonials }})
+                        </button>
+                        <button type="button" class="btn btn-outline-primary testimonial-filter-btn" data-rating="5">
+                            5 ★ ({{ five_star_count }})
+                        </button>
+                        <button type="button" class="btn btn-outline-primary testimonial-filter-btn" data-rating="4">
+                            4 ★ ({{ four_star_count }})
+                        </button>
+                    </div>
+                    <div class="input-group input-group-sm" style="width: 240px;">
+                        <span class="input-group-text testimonial-search-icon"><i class="fas fa-search"></i></span>
+                        <input id="testimonial-search-input" type="search" class="form-control testimonial-search-input"
+                               placeholder="Search name, city or fruit..." aria-label="Search testimonials">
+                    </div>
+                </div>
+            </div>
+
+            <div id="testimonial-grid" class="row g-3">
+                {% for t in testimonials_page %}
+                <div class="col-md-6 col-lg-4 d-flex">
+                    <div class="testimonial-grid-card p-3 rounded-4 w-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                                <span class="badge testimonial-product-pill rounded-pill px-2 py-1 small">
+                                    {{ t.product_tag }}
+                                </span>
+                                <span class="small text-nowrap">
+                                    <i class="fas fa-star text-secondary"></i>
+                                    <i class="fas fa-star text-secondary"></i>
+                                    <i class="fas fa-star text-secondary"></i>
+                                    <i class="fas fa-star text-secondary"></i>
+                                    <i class="fas fa-star {% if t.rating >= 5 %}text-secondary{% else %}text-muted{% endif %}"></i>
+                                </span>
+                            </div>
+                            <p class="testimonial-grid-quote small mb-3">"{{ t.quote }}"</p>
+                        </div>
+                        <div class="d-flex align-items-center gap-3 pt-2 border-top testimonial-grid-footer">
+                            {% if t.avatar_img %}
+                            <img src="{% static t.avatar_img %}" class="rounded-circle flex-shrink-0"
+                                 style="width: 44px; height: 44px; object-fit: cover;" alt="{{ t.customer_name }}">
+                            {% else %}
+                            <div class="testimonial-avatar-monogram-sm d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                                 style="{{ t.avatar_style }}">
+                                {{ t.initials }}
+                            </div>
+                            {% endif %}
+                            <div class="min-w-0">
+                                <h6 class="mb-0 fw-bold text-truncate">{{ t.customer_name }}</h6>
+                                <div class="testimonial-role-text small text-truncate">{{ t.role_location }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div id="testimonial-pagination" class="d-flex flex-wrap justify-content-center align-items-center gap-2 mt-4">
+                {% if testimonials_page.paginator.num_pages > 1 %}
+                <button type="button" class="btn btn-sm rounded-pill testimonial-page-btn" data-page="{% if testimonials_page.has_previous %}{{ testimonials_page.previous_page_number }}{% else %}1{% endif %}" {% if not testimonials_page.has_previous %}disabled{% endif %}>&laquo; Prev</button>
+                {% for num in testimonials_page.paginator.page_range %}
+                    {% if num <= 3 or num >= testimonials_page.paginator.num_pages|add:"-1" or num == testimonials_page.number %}
+                    <button type="button" class="btn btn-sm rounded-pill testimonial-page-btn {% if num == testimonials_page.number %}active{% endif %}" data-page="{{ num }}">{{ num }}</button>
+                    {% elif num == 4 and testimonials_page.paginator.num_pages > 5 %}
+                    <span class="px-1 text-muted">…</span>
+                    {% endif %}
+                {% endfor %}
+                <button type="button" class="btn btn-sm rounded-pill testimonial-page-btn" data-page="{% if testimonials_page.has_next %}{{ testimonials_page.next_page_number }}{% else %}{{ testimonials_page.paginator.num_pages }}{% endif %}" {% if not testimonials_page.has_next %}disabled{% endif %}>Next &raquo;</button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>

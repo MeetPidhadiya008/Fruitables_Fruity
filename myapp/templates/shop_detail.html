@@ -1,0 +1,628 @@
+{% extends "index.html" %}
+{% load static %}
+{% block start %}
+        <!-- Modal Search Start -->
+        <div class="modal fade" id="searchModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-fullscreen">
+                <div class="modal-content rounded-0">
+                    <div class="modal-header border-0">
+                        <h5 class="modal-title fw-bold" id="exampleModalLabel">Search by keyword</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body d-flex align-items-center">
+                        <form action="{% url 'search' %}" method="get" class="input-group w-75 mx-auto d-flex shadow-sm rounded-pill overflow-hidden">
+                            <input type="search" name="q" class="form-control p-3 border-0" placeholder="Search" aria-describedby="search-icon-1">
+                            <button type="submit" id="search-icon-1" class="input-group-text p-3 px-4 border-0 bg-primary text-white"><i class="fa fa-search"></i></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Modal Search End -->
+
+        <!-- Single Page Header start -->
+        <div class="container-fluid page-header py-5">
+            <h1 class="text-center text-white display-6 fw-bold">Shop Detail</h1>
+            <ol class="breadcrumb justify-content-center mb-0">
+                <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'shop' %}">Shop</a></li>
+                <li class="breadcrumb-item active text-white">{{ product.products_name }}</li>
+            </ol>
+        </div>
+        <!-- Single Page Header End -->
+
+        <!-- Single Product Start -->
+        <div class="container-fluid py-5 mt-3">
+            <div class="container py-4">
+                {% if messages %}
+                    {% for msg in messages %}
+                        <div class="alert alert-{% if msg.tags == 'error' %}danger{% else %}success{% endif %} alert-dismissible fade show rounded-4" role="alert">
+                            {{ msg }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+                <div class="row g-4 mb-5 detail-product-hero">
+                    <div class="col-lg-8 col-xl-9">
+                        <div class="bg-white rounded-4 p-4 p-md-5 border shadow-sm mb-4">
+                            <div class="row g-4 align-items-center">
+                                <!-- Product image -->
+                                <div class="col-lg-6">
+                                    <div class="border rounded overflow-hidden position-relative detail-image-stage">
+                                        <img src="{{ product.products_image.url }}" class="img-fluid w-100"
+                                            style="height:400px; object-fit:cover;" alt="{{ product.products_name }}">
+                                        {% if not product.is_in_stock %}
+                                        <span class="badge bg-danger position-absolute top-0 end-0 m-3 fs-6 rounded-pill px-3 py-2">Sold Out</span>
+                                        {% else %}
+                                        <span class="badge bg-success position-absolute top-0 end-0 m-3 rounded-pill px-3 py-2">In Stock</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+
+                                <!-- Product info -->
+                                <div class="col-lg-6">
+                                    <h3 class="fw-bold mb-2">{{ product.products_name }}</h3>
+                                    {% if product.is_trending or product.is_bestseller or product.is_featured or product.sales_tag %}
+                                    <div class="d-flex flex-wrap gap-1 mb-2">
+                                        {% if product.is_trending %}
+                                        <span class="badge bg-light text-danger border rounded-pill px-2 py-1">🔥 Trending</span>
+                                        {% endif %}
+                                        {% if product.is_bestseller %}
+                                        <span class="badge bg-light text-success border rounded-pill px-2 py-1">⭐ Best Seller</span>
+                                        {% endif %}
+                                        {% if product.sales_tag and product.sales_tag != "Best Seller" and product.sales_tag != "Trending" %}
+                                        <span class="badge bg-light text-dark border rounded-pill px-2 py-1">{{ product.sales_tag }}</span>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
+                                    <p class="mb-2 text-muted">
+                                        <span class="cat-icon-badge me-1" style="background-color: {{ product.category.icon_color }}1a; color: {{ product.category.icon_color }};">
+                                            <i class="{{ product.category.icon_class }}"></i>
+                                        </span>
+                                        Category: <strong>{{ product.category.name }}</strong>
+                                    </p>
+                                    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3">
+                                        <h4 id="detail-price-display" class="fw-bold text-primary fs-2 mb-0">₹{{ product.products_price }}</h4>
+                                        <span id="detail-pack-badge" class="badge bg-light text-dark border rounded-pill px-3 py-2 text-wrap text-start" style="max-width: 100%;">
+                                            <i class="fas fa-weight-hanging me-1 text-secondary"></i>Quantity: {{ product.display_pack_weight }}
+                                        </span>
+                                    </div>
+                                    <div class="d-flex align-items-center mb-3 gap-2">
+                                        <div>
+                                            {% for slot in product.star_slots %}
+                                                {% if slot == 'full' %}
+                                                    <i class="fas fa-star text-secondary"></i>
+                                                {% elif slot == 'half' %}
+                                                    <i class="fas fa-star-half-alt text-secondary"></i>
+                                                {% else %}
+                                                    <i class="far fa-star text-secondary"></i>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </div>
+                                        <span class="small text-muted">
+                                            {% if product.review_count > 0 %}
+                                                {{ product.average_rating }} / 5 ({{ product.review_count }} verified review{{ product.review_count|pluralize }})
+                                            {% else %}
+                                                No reviews yet
+                                            {% endif %}
+                                        </span>
+                                    </div>
+
+                                    <!-- Weight Variants -->
+                                    {% if variants %}
+                                    <div class="mb-3">
+                                        <div class="small fw-semibold text-muted mb-2">Select Pack / Weight:</div>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            {% for v in variants %}
+                                            <button type="button"
+                                                class="btn btn-sm rounded-pill px-3 py-1 detail-variant-btn {% if v.is_default %}btn-primary text-white active{% else %}btn-outline-secondary{% endif %}"
+                                                data-variant-id="{{ v.id|default:'' }}"
+                                                data-variant-label="{{ v.label }}"
+                                                data-variant-price="{{ v.price }}">
+                                                {{ v.label }} — ₹{{ v.price }}
+                                            </button>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                    {% endif %}
+
+                                    {% if product.products_discription %}
+                                    <p class="mb-3 text-muted">{{ product.products_discription }}</p>
+                                    {% endif %}
+
+                                    <div class="bg-light rounded-4 p-3 mb-4 border">
+                                        <div class="small mb-1">
+                                            <i class="fas fa-calendar-alt text-primary me-2"></i>
+                                            <strong>Best Season:</strong> {{ product.display_season }}
+                                        </div>
+                                        {% if product.sales_tag %}
+                                        <div class="small mb-1">
+                                            <i class="fas fa-fire text-danger me-2"></i>
+                                            <strong>Popularity:</strong> {{ product.sales_tag }}
+                                        </div>
+                                        {% endif %}
+                                        <div class="small mb-1">
+                                            <i class="fas fa-seedling text-success me-2"></i>
+                                            <strong>Crop &amp; Harvest:</strong> {{ product.display_harvest_info }}
+                                        </div>
+                                        <div class="small mb-0">
+                                            <i class="fas fa-heart text-danger me-2"></i>
+                                            <strong>Uses &amp; Benefits:</strong> {{ product.display_health_benefits }}
+                                        </div>
+                                    </div>
+
+                                    {% if product.is_in_stock %}
+                                    <div class="d-flex flex-wrap align-items-center gap-3" id="detail-cart-controls"
+                                         data-product-id="{{ product.id }}"
+                                         data-default-variant="{{ product.default_variant_label }}">
+                                        <!-- Quantity (+ / - handled in static/js/main.js) -->
+                                        <div class="input-group quantity" id="detail-qty-group" style="width: 125px;">
+                                            <div class="input-group-btn">
+                                                <button type="button" class="btn btn-sm btn-minus rounded-circle bg-light border" aria-label="Decrease quantity">
+                                                    <i class="fa fa-minus"></i>
+                                                </button>
+                                            </div>
+                                            <input type="text" id="detail-qty" inputmode="numeric"
+                                                class="form-control form-control-sm text-center border-0 fw-bold" value="1">
+                                            <div class="input-group-btn">
+                                                <button type="button" class="btn btn-sm btn-plus rounded-circle bg-light border" aria-label="Increase quantity">
+                                                    <i class="fa fa-plus"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <button type="button" id="detail-add-to-cart" data-product-id="{{ product.id }}"
+                                            data-variant-label="{{ product.default_variant_label }}"
+                                            class="btn btn-primary text-white rounded-pill px-4 py-2 fw-bold shadow-sm">
+                                            <i class="fa fa-shopping-bag me-2"></i> Add to cart
+                                        </button>
+
+                                        <div id="detail-cart-stepper"
+                                             class="cart-qty-stepper d-none align-items-center rounded-pill border border-secondary px-2 py-1"
+                                             data-product-id="{{ product.id }}"
+                                             data-default-variant="{{ product.default_variant_label }}"
+                                             role="group" aria-label="Cart quantity">
+                                            <button type="button" class="btn btn-sm rounded-circle stepper-btn stepper-minus" aria-label="Decrease quantity">
+                                                <i class="fas fa-minus"></i>
+                                            </button>
+                                            <span class="stepper-qty fw-bold px-3 fs-6" aria-live="polite">1</span>
+                                            <button type="button" class="btn btn-sm rounded-circle stepper-btn stepper-plus" aria-label="Increase quantity">
+                                                <i class="fas fa-plus"></i>
+                                            </button>
+                                        </div>
+                                        <a href="{% url 'cart' %}" id="detail-go-to-cart"
+                                           class="btn btn-outline-primary rounded-pill px-3 py-2 fw-semibold d-none">
+                                            <i class="fas fa-shopping-bag me-1"></i> View Cart
+                                        </a>
+                                    </div>
+                                    {% else %}
+                                    <button type="button" class="btn btn-secondary rounded-pill px-4 py-2 mb-2" disabled>
+                                        Sold Out
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Description / Reviews -->
+                        <div class="bg-white rounded-4 p-4 border shadow-sm">
+                            <nav>
+                                <div class="nav nav-tabs mb-3">
+                                    <button class="nav-link active border-white border-bottom-0" type="button" role="tab"
+                                        id="nav-about-tab" data-bs-toggle="tab" data-bs-target="#nav-about"
+                                        aria-controls="nav-about" aria-selected="true">Description &amp; Details</button>
+                                    <button class="nav-link border-white border-bottom-0" type="button" role="tab"
+                                        id="nav-mission-tab" data-bs-toggle="tab" data-bs-target="#nav-mission"
+                                        aria-controls="nav-mission" aria-selected="false">Reviews ({{ product.review_count }})</button>
+                                </div>
+                            </nav>
+                            <div class="tab-content mb-2">
+                                <div class="tab-pane active" id="nav-about" role="tabpanel" aria-labelledby="nav-about-tab">
+                                    {% if product.products_discription %}
+                                    <p class="mb-3">{{ product.products_discription }}</p>
+                                    {% endif %}
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered align-middle mb-0">
+                                            <tbody>
+                                                <tr class="bg-light">
+                                                    <th style="width: 30%;">Category</th>
+                                                    <td>{{ product.category.name }}</td>
+                                                </tr>
+                                                <tr>
+                                                    <th>Price</th>
+                                                    <td class="fw-bold text-primary" id="detail-spec-price">₹{{ product.products_price }}</td>
+                                                </tr>
+                                                <tr class="bg-light">
+                                                    <th>Quantity / Pack</th>
+                                                    <td id="detail-spec-weight">{{ product.display_pack_weight }}</td>
+                                                </tr>
+                                                <tr>
+                                                    <th>Best Season</th>
+                                                    <td>{{ product.display_season }}</td>
+                                                </tr>
+                                                <tr class="bg-light">
+                                                    <th>Crop &amp; Harvest Info</th>
+                                                    <td>{{ product.display_harvest_info }}</td>
+                                                </tr>
+                                                <tr>
+                                                    <th>Benefits &amp; Culinary Uses</th>
+                                                    <td>{{ product.display_health_benefits }}</td>
+                                                </tr>
+                                                <tr class="bg-light">
+                                                    <th>Storage Tip</th>
+                                                    <td>{{ product.display_storage_tip }}</td>
+                                                </tr>
+                                                {% if product.Colour_fillter %}
+                                                <tr>
+                                                    <th>Colour</th>
+                                                    <td>{{ product.Colour_fillter.colour_name }}</td>
+                                                </tr>
+                                                {% endif %}
+                                                {% if product.size_fillter %}
+                                                <tr class="bg-light">
+                                                    <th>Size</th>
+                                                    <td>{{ product.size_fillter.size_name }}</td>
+                                                </tr>
+                                                {% endif %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="tab-pane" id="nav-mission" role="tabpanel" aria-labelledby="nav-mission-tab">
+                                    {% if can_review %}
+                                    <div class="bg-light rounded-4 p-4 border mb-4">
+                                        <h5 class="fw-bold mb-3">
+                                            {% if existing_review %}Update Your Verified Review{% else %}Write a Verified Buyer Review{% endif %}
+                                        </h5>
+                                        <form action="{% url 'submit_review' product.id %}" method="POST" id="detail-review-form">
+                                            {% csrf_token %}
+                                            <div class="mb-3">
+                                                <label class="form-label fw-semibold">Rating</label>
+                                                <select name="rating" class="form-select w-auto">
+                                                    <option value="5" {% if existing_review and existing_review.rating == 5 %}selected{% endif %}>★★★★★ (5/5 - Excellent)</option>
+                                                    <option value="4" {% if existing_review and existing_review.rating == 4 %}selected{% endif %}>★★★★☆ (4/5 - Very Good)</option>
+                                                    <option value="3" {% if existing_review and existing_review.rating == 3 %}selected{% endif %}>★★★☆☆ (3/5 - Good)</option>
+                                                    <option value="2" {% if existing_review and existing_review.rating == 2 %}selected{% endif %}>★★☆☆☆ (2/5 - Fair)</option>
+                                                    <option value="1" {% if existing_review and existing_review.rating == 1 %}selected{% endif %}>★☆☆☆☆ (1/5 - Poor)</option>
+                                                </select>
+                                            </div>
+                                            <div class="mb-3">
+                                                <label class="form-label fw-semibold">Your Review</label>
+                                                <textarea name="comment" class="form-control" rows="3" placeholder="Share freshness, taste, and quality feedback..." required>{{ existing_review.comment|default:'' }}</textarea>
+                                            </div>
+                                            <button type="submit" class="btn btn-primary text-white rounded-pill px-4">
+                                                Submit Review
+                                            </button>
+                                        </form>
+                                    </div>
+                                    {% else %}
+                                    <div class="alert alert-info rounded-4 small mb-4">
+                                        <i class="fas fa-shield-alt me-1"></i>
+                                        Only customers who have purchased <strong>{{ product.products_name }}</strong> can submit a verified review.
+                                    </div>
+                                    {% endif %}
+
+                                    <div id="reviews-list-container">
+                                    {% if reviews %}
+                                        {% for rev in reviews %}
+                                        <div class="border rounded-4 p-3 mb-3 bg-light">
+                                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                                <div>
+                                                    <strong>{{ rev.user.name|default:"Customer" }}</strong>
+                                                    <span class="badge bg-success ms-2 rounded-pill">Verified Buyer</span>
+                                                    <span class="badge testimonial-product-pill ms-1 rounded-pill">{{ rev.rating }}.0 ★</span>
+                                                </div>
+                                                <small class="text-muted">{{ rev.created_at|date:"d M Y" }}</small>
+                                            </div>
+                                            <div class="mb-2">
+                                                {% for s in "12345" %}
+                                                    {% if forloop.counter <= rev.rating %}
+                                                        <i class="fas fa-star text-secondary"></i>
+                                                    {% else %}
+                                                        <i class="far fa-star text-secondary"></i>
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </div>
+                                            <p class="mb-0 text-dark">{{ rev.comment }}</p>
+                                        </div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <p class="text-muted mb-0" id="no-reviews-msg">No reviews yet. Be the first verified buyer to review!</p>
+                                    {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sidebar -->
+                    <div class="col-lg-4 col-xl-3">
+                        <div class="row g-4 fruite">
+                            <div class="col-lg-12">
+                                <div class="bg-white rounded-4 p-3 p-md-4 border shadow-sm mb-4">
+                                    <form action="{% url 'search' %}" method="get" class="input-group w-100 mx-auto d-flex mb-4">
+                                        <input type="search" name="q" class="form-control p-2" placeholder="Search"
+                                            aria-describedby="sidebar-search-btn">
+                                        <button type="submit" id="sidebar-search-btn" class="input-group-text p-2 px-3 bg-primary text-white border-0"><i class="fa fa-search"></i></button>
+                                    </form>
+                                    <div class="mb-1">
+                                        <h5 class="fw-bold mb-3">Categories</h5>
+                                        <ul class="list-unstyled fruite-categorie mb-0">
+                                            {% for cat in cid %}
+                                            <li>
+                                                <a href="{% url 'shop' %}?category={{ cat.id }}"
+                                                   class="d-flex justify-content-between align-items-center fruite-name w-100">
+                                                    <span class="d-inline-flex align-items-center">
+                                                        <span class="cat-icon-badge me-2" style="background-color: {{ cat.icon_color }}1a; color: {{ cat.icon_color }};">
+                                                            <i class="{{ cat.icon_class }}"></i>
+                                                        </span>
+                                                        <span>{{ cat.name }}</span>
+                                                    </span>
+                                                    <span class="badge bg-light text-dark border rounded-pill">{{ cat.Count }}</span>
+                                                </a>
+                                            </li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if related %}
+                <h1 class="fw-bold mb-1">Related products</h1>
+                <div class="vesitable overflow-hidden">
+                    <div class="owl-carousel vegetable-carousel justify-content-center">
+                        {% for r in related %}
+                        <div class="rounded position-relative vesitable-item bg-white d-flex flex-column product-card-box">
+                            <div class="vesitable-img">
+                                <a href="{% url 'shop_detail' %}?new_products={{ r.id }}">
+                                    <img src="{{ r.products_image.url }}" class="img-fluid w-100 rounded-top"
+                                        style="height:220px; object-fit:cover;" alt="{{ r.products_name }}">
+                                </a>
+                                {% if r.is_in_stock %}
+                                <span class="hover-drop-badge">
+                                    <i class="fas fa-apple-alt drop-fruit-dot"></i>
+                                    <i class="fas fa-shopping-basket"></i>
+                                    Drop to Basket
+                                </span>
+                                {% endif %}
+                            </div>
+                            <div class="text-white bg-primary px-3 py-1 rounded-pill position-absolute small fw-semibold" style="top: 12px; right: 12px;">{{ r.category.name }}</div>
+                            {% if not r.is_in_stock %}
+                            <div class="badge bg-danger position-absolute px-2 py-1 rounded-pill" style="top: 12px; left: 12px;">Sold Out</div>
+                            {% endif %}
+                            <div class="p-4 rounded-bottom d-flex flex-column flex-grow-1">
+                                <h4 class="product-title-clamp fw-bold">
+                                    <a href="{% url 'shop_detail' %}?new_products={{ r.id }}" class="text-dark text-decoration-none">{{ r.products_name }}</a>
+                                </h4>
+                                <p class="text-muted small mb-3 product-desc-clamp">
+                                    {{ r.products_discription|default:r.display_harvest_info|truncatewords:10 }}
+                                </p>
+                                <div class="d-flex justify-content-between align-items-center mt-auto">
+                                    <p class="text-dark fs-5 fw-bold mb-0">₹{{ r.products_price }}</p>
+                                    {% include "_cart_action_btn.html" with product=r btn_class="btn border border-secondary rounded-pill px-3 py-1 text-primary" %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        var btn = document.getElementById("detail-add-to-cart");
+        var qtyGroup = document.getElementById("detail-qty-group");
+        var detailStepper = document.getElementById("detail-cart-stepper");
+        var detailGoCart = document.getElementById("detail-go-to-cart");
+        var qtyInput = document.getElementById("detail-qty");
+        var priceEl = document.getElementById("detail-price-display");
+        var packBadge = document.getElementById("detail-pack-badge");
+
+        function syncDetailCartControl() {
+            if (!btn || !detailStepper) return;
+            var productId = detailStepper.dataset.productId || btn.dataset.productId;
+            var activePill = document.querySelector(".detail-variant-btn.active");
+            var vLabel = detailStepper.dataset.activeVariant
+                || (activePill ? activePill.dataset.variantLabel : "")
+                || detailStepper.dataset.defaultVariant
+                || "";
+            if (activePill && activePill.dataset.variantLabel) {
+                vLabel = activePill.dataset.variantLabel;
+                detailStepper.dataset.activeVariant = vLabel;
+            }
+            var entry = (typeof window.getCartEntryForProduct === "function")
+                ? window.getCartEntryForProduct(productId, vLabel)
+                : null;
+            var qtySpan = detailStepper.querySelector(".stepper-qty");
+
+            if (entry && entry.quantity > 0) {
+                if (qtyGroup) qtyGroup.classList.add("d-none");
+                btn.classList.add("d-none");
+                detailStepper.classList.remove("d-none");
+                detailStepper.classList.add("d-inline-flex");
+                if (detailGoCart) detailGoCart.classList.remove("d-none");
+                if (qtySpan) qtySpan.textContent = entry.quantity;
+                detailStepper.dataset.itemId = entry.item_id || "";
+                if (entry.variant_label) detailStepper.dataset.activeVariant = entry.variant_label;
+            } else {
+                if (qtyGroup) qtyGroup.classList.remove("d-none");
+                btn.classList.remove("d-none");
+                detailStepper.classList.add("d-none");
+                detailStepper.classList.remove("d-inline-flex");
+                if (detailGoCart) detailGoCart.classList.add("d-none");
+                delete detailStepper.dataset.itemId;
+                if (qtyInput) qtyInput.value = "1";
+            }
+        }
+
+        document.addEventListener("fruitables:cart-map-updated", syncDetailCartControl);
+        syncDetailCartControl();
+
+        // Handle weight variant pills on shop detail
+        document.querySelectorAll(".detail-variant-btn").forEach(function (pill) {
+            pill.addEventListener("click", function () {
+                document.querySelectorAll(".detail-variant-btn").forEach(function (b) {
+                    b.classList.remove("btn-primary", "text-white", "active");
+                    b.classList.add("btn-outline-secondary");
+                });
+                pill.classList.remove("btn-outline-secondary");
+                pill.classList.add("btn-primary", "text-white", "active");
+
+                if (priceEl && pill.dataset.variantPrice) {
+                    priceEl.textContent = "₹" + pill.dataset.variantPrice;
+                }
+                if (packBadge && pill.dataset.variantLabel) {
+                    packBadge.innerHTML = '<i class="fas fa-weight-hanging me-1 text-secondary"></i>Quantity: ' + pill.dataset.variantLabel;
+                }
+                var specPriceEl = document.getElementById("detail-spec-price");
+                if (specPriceEl && pill.dataset.variantPrice) {
+                    specPriceEl.textContent = "₹" + pill.dataset.variantPrice;
+                }
+                var specWeightEl = document.getElementById("detail-spec-weight");
+                if (specWeightEl && pill.dataset.variantLabel) {
+                    specWeightEl.textContent = pill.dataset.variantLabel;
+                }
+                if (btn) {
+                    if (pill.dataset.variantId) btn.dataset.variantId = pill.dataset.variantId;
+                    if (pill.dataset.variantLabel) btn.dataset.variantLabel = pill.dataset.variantLabel;
+                }
+                if (detailStepper && pill.dataset.variantLabel) {
+                    detailStepper.dataset.activeVariant = pill.dataset.variantLabel;
+                }
+                syncDetailCartControl();
+            });
+        });
+
+        if (!btn || !qtyInput) return;
+
+        function readQty() {
+            var q = parseInt(qtyInput.value, 10);
+            if (isNaN(q) || q < 1) q = 1;
+            if (q > 25) q = 25;
+            qtyInput.value = q;
+            return q;
+        }
+        qtyInput.addEventListener("blur", readQty);
+
+        // AJAX Verified Review submission (no page refresh)
+        var reviewForm = document.getElementById("detail-review-form");
+        if (reviewForm) {
+            reviewForm.addEventListener("submit", function (e) {
+                e.preventDefault();
+                fetch(reviewForm.action, {
+                    method: "POST",
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                    body: new FormData(reviewForm)
+                })
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                    if (data.status === "saved") {
+                        var container = document.getElementById("reviews-list-container");
+                        var noMsg = document.getElementById("no-reviews-msg");
+                        if (noMsg) noMsg.remove();
+                        var card = document.createElement("div");
+                        card.className = "border rounded-4 p-3 mb-3 bg-light";
+
+                        var hdr = document.createElement("div");
+                        hdr.className = "d-flex justify-content-between align-items-center mb-1";
+                        var userWrap = document.createElement("div");
+                        var strongName = document.createElement("strong");
+                        strongName.textContent = data.review.user_name || "Customer";
+                        var badge = document.createElement("span");
+                        badge.className = "badge bg-success ms-2 rounded-pill";
+                        badge.textContent = "Verified Buyer";
+                        userWrap.appendChild(strongName);
+                        userWrap.appendChild(badge);
+
+                        var dateEl = document.createElement("small");
+                        dateEl.className = "text-muted";
+                        dateEl.textContent = data.review.created_at || "";
+                        hdr.appendChild(userWrap);
+                        hdr.appendChild(dateEl);
+
+                        var starsWrap = document.createElement("div");
+                        starsWrap.className = "mb-2";
+                        var rVal = parseInt(data.review.rating, 10) || 0;
+                        for (var s = 1; s <= 5; s++) {
+                            var starIcon = document.createElement("i");
+                            starIcon.className = (s <= rVal ? "fas" : "far") + " fa-star text-secondary";
+                            starsWrap.appendChild(starIcon);
+                        }
+
+                        var bodyP = document.createElement("p");
+                        bodyP.className = "mb-0 text-dark";
+                        bodyP.textContent = data.review.comment || "";
+
+                        card.appendChild(hdr);
+                        card.appendChild(starsWrap);
+                        card.appendChild(bodyP);
+                        if (container) container.prepend(card);
+                        if (typeof showToast === "function") showToast(data.message);
+                    } else if (typeof showToast === "function") {
+                        showToast(data.message || "Could not submit review.", true);
+                    }
+                });
+            });
+        }
+
+        btn.addEventListener("click", function (e) {
+            e.preventDefault();
+            if (typeof window.triggerCartMotionPause === "function") {
+                window.triggerCartMotionPause(7000);
+            }
+            var payload = { product_id: btn.dataset.productId, quantity: readQty() };
+            if (btn.dataset.variantId) payload.variant_id = btn.dataset.variantId;
+            if (btn.dataset.variantLabel) payload.variant_label = btn.dataset.variantLabel;
+
+            fetch("/add_to_cart/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRFToken": getCookie("csrftoken")
+                },
+                body: JSON.stringify(payload)
+            })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                if (data.status === "login_required") {
+                    window.location.href = "/login";
+                } else if (data.status === "out_of_stock") {
+                    if (typeof showToast === "function") {
+                        showToast(data.message || "Out of stock!", true);
+                    }
+                } else if (data.status === "added") {
+                    if (typeof updateNavbarCartCount === "function") {
+                        updateNavbarCartCount(data.cart_count);
+                    }
+                    if (typeof showToast === "function") {
+                        showToast("Added " + (data.variant_label ? "(" + data.variant_label + ") " : "") + "to cart!");
+                    }
+                    document.dispatchEvent(new CustomEvent("fruitables:cart-added", { detail: { button: btn, data: data } }));
+                    if (data.cart_map) {
+                        window.FRUITABLES_CART_MAP = data.cart_map;
+                    }
+                    if (typeof window.syncCartSteppers === "function") {
+                        window.syncCartSteppers();
+                    }
+                } else {
+                    if (typeof showToast === "function") {
+                        showToast("Something went wrong. Please try again.", true);
+                    }
+                }
+            })
+            .catch(function () {
+                if (typeof showToast === "function") {
+                    showToast("Something went wrong. Please try again.", true);
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}

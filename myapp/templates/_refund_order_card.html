@@ -1,0 +1,114 @@
+<div id="refund-order-{{ order.id }}" class="border rounded-4 p-3 p-md-4 mb-3 {% if focused_order_id == order.id %}bg-white border-primary border-2 shadow-sm{% else %}bg-light{% endif %}">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom gap-2">
+        <div>
+            <span class="fw-bold text-dark fs-5">Order #{{ order.id }}</span>
+            {% if focused_order_id == order.id %}
+            <span class="badge bg-primary rounded-pill ms-2">Selected Order</span>
+            {% endif %}
+            <span class="text-muted small ms-2">{{ order.created_at|date:"d M Y, h:i A" }}</span>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="badge bg-primary rounded-pill">{{ order.order_status }}</span>
+            <span class="badge bg-secondary text-dark rounded-pill">{{ order.payment_method }}</span>
+            <span class="badge rounded-pill {% if order.payment_status == 'Paid' %}bg-success{% elif order.payment_status == 'Cancelled' %}bg-danger{% elif 'COD' in order.payment_status %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">
+                {{ order.payment_status }}
+            </span>
+            <span class="fw-bold text-primary fs-5">₹{{ order.total_amount }}</span>
+            <a href="{% url 'download_order_pdf' order.id %}" class="btn btn-sm btn-outline-success rounded-pill px-3">
+                <i class="fas fa-file-pdf me-1"></i> PDF
+            </a>
+        </div>
+    </div>
+
+    {% if order.items.all %}
+    <div class="mb-3">
+        <span class="small fw-semibold text-muted">Items:</span>
+        {% for item in order.items.all %}
+            <span class="badge bg-white text-dark border rounded-pill me-1 mb-1 px-2 py-1">
+                {{ item.product_name }}{% if item.variant_label %} ({{ item.variant_label }}){% endif %} &times; {{ item.quantity }} (₹{{ item.total_price }})
+            </span>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if order.payment_status == 'Cancelled' or order.cancelled_at %}
+        <div class="alert {% if order.refund_deadline or 'Wallet' in order.refund_status %}alert-success{% else %}alert-secondary{% endif %} rounded-4 mb-0">
+            <div class="fw-bold">
+                <i class="fas fa-check-circle me-1"></i>
+                {{ order.refund_status|default:"Order Cancelled" }}
+            </div>
+            <div class="small mt-1">
+                Cancelled on: {{ order.cancelled_at|date:"d M Y, h:i A" }}
+                {% if order.refund_deadline and order.bank_refundable_amount > 0 %}
+                    | <strong>₹{{ order.bank_refundable_amount }} will be refunded within 30 days (by {{ order.refund_deadline|date:"d M Y" }}){% if order.wallet_used > 0 %} &bull; ₹{{ order.wallet_used }} already restored to Wallet{% endif %}</strong>
+                {% elif order.refund_deadline %}
+                    | <strong>₹{{ order.total_amount }} will be refunded within 30 days (by {{ order.refund_deadline|date:"d M Y" }})</strong>
+                {% endif %}
+                {% if order.cancellation_reason %}
+                    | Reason: {{ order.cancellation_reason }}
+                {% endif %}
+            </div>
+        </div>
+    {% elif order.order_status == 'Delivered' %}
+        <div class="alert alert-success rounded-4 d-flex justify-content-between align-items-center mb-0">
+            <div>
+                <i class="fas fa-check-circle me-1"></i>
+                <strong>Order Delivered</strong> — Delivered orders cannot be cancelled.
+            </div>
+            <a href="{% url 'track_order' order.id %}" class="btn btn-sm btn-outline-success rounded-pill px-3">
+                View Receipt
+            </a>
+        </div>
+    {% else %}
+        <form action="{% url 'cancel_order' order.id %}" method="POST">
+            {% csrf_token %}
+            {% if cancel_next %}
+            <input type="hidden" name="next" value="{{ cancel_next }}">
+            <input type="hidden" name="view" value="{{ view_mode|default:'remaining' }}">
+            {% endif %}
+            {% if order.payment_status == 'Paid' and order.payment_method != 'COD' and order.payment_method != 'Wallet' and order.payment_method != 'Coupon' and order.bank_refundable_amount > 0 %}
+            <div class="bg-white rounded-4 p-3 border mb-3">
+                <div class="small fw-bold text-dark mb-2">
+                    Where would you like your ₹{{ order.bank_refundable_amount }} refund?
+                    {% if order.wallet_used > 0 %}
+                    <span class="text-success fw-normal">(Note: ₹{{ order.wallet_used }} wallet portion returns instantly to Wallet)</span>
+                    {% endif %}
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="refund_destination" id="ref_wallet_{{ order.id }}" value="wallet" checked>
+                    <label class="form-check-label small fw-semibold text-success" for="ref_wallet_{{ order.id }}">
+                        ⚡ Instant Credit to Fruitables Wallet
+                    </label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="refund_destination" id="ref_bank_{{ order.id }}" value="bank">
+                    <label class="form-check-label small fw-semibold" for="ref_bank_{{ order.id }}">
+                        🏦 Original Payment Method (Within 30 Days)
+                    </label>
+                </div>
+            </div>
+            {% elif order.payment_status == 'Paid' and order.payment_method == 'Wallet' and order.total_amount > 0 %}
+            <div class="small text-success fw-semibold mb-2">
+                <i class="fas fa-wallet me-1"></i>Paid via Fruitables Wallet — ₹{{ order.total_amount }} will be refunded instantly to your Wallet upon cancellation.
+            </div>
+            {% endif %}
+            <div class="row g-2 align-items-center">
+                <div class="col-md-6">
+                    <input type="text" name="reason" class="form-control form-control-sm"
+                        placeholder="Optional reason for cancellation...">
+                </div>
+                <div class="col-md-3">
+                    <a href="{% url 'track_order' order.id %}" class="btn btn-sm btn-outline-primary rounded-pill w-100">
+                        <i class="fas fa-map-marker-alt me-1"></i> Track Live
+                    </a>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-sm btn-danger rounded-pill px-3 w-100"
+                        onclick="return confirm('Are you sure you want to cancel Order #{{ order.id }}?');">
+                        <i class="fas fa-times-circle me-1"></i> Cancel Order
+                    </button>
+                </div>
+            </div>
+        </form>
+    {% endif %}
+</div>

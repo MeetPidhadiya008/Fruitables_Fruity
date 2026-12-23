@@ -1,0 +1,162 @@
+{% extends "index.html" %}
+{% load static %}
+{% block start %}
+
+        <!-- Modal Search Start -->
+        <div class="modal fade" id="searchModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-fullscreen">
+                <div class="modal-content rounded-0">
+                    <div class="modal-header border-0">
+                        <h5 class="modal-title fw-bold" id="exampleModalLabel">Search by keyword</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body d-flex align-items-center">
+                        <form action="{% url 'search' %}" method="get" class="input-group w-75 mx-auto d-flex shadow-sm rounded-pill overflow-hidden">
+                            <input type="search" name="q" class="form-control p-3 border-0" placeholder="Search" aria-describedby="search-icon-1">
+                            <button type="submit" id="search-icon-1" class="input-group-text p-3 px-4 border-0 bg-primary text-white"><i class="fa fa-search"></i></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Modal Search End -->
+
+        <!-- Single Page Header start -->
+        <div class="container-fluid page-header py-5">
+            <h1 class="text-center text-white display-6 fw-bold">Contact</h1>
+            <ol class="breadcrumb justify-content-center mb-0">
+                <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'shop' %}">Pages</a></li>
+                <li class="breadcrumb-item active text-white">Contact</li>
+            </ol>
+        </div>
+        <!-- Single Page Header End -->
+
+        <!-- Contact Start -->
+        <div class="container-fluid contact py-5">
+            <div class="container py-4">
+                <div class="p-4 p-md-5 bg-white rounded-4 border shadow-sm">
+                    <div class="row g-4">
+                        <div class="col-12">
+                            <div class="text-center mx-auto" style="max-width: 700px;">
+                                <span class="badge bg-light text-primary border px-3 py-2 rounded-pill mb-2">Ahmedabad Support Hub</span>
+                                <h1 class="text-primary fw-bold">Get in touch</h1>
+                                <p class="mb-4 text-muted">Have a question about fresh produce, bulk orders, or same-day delivery across Ahmedabad? Send us a quick message below and our team will respond promptly.</p>
+                            </div>
+                        </div>
+                        <div class="col-lg-12">
+                            <div class="h-100 rounded-4 overflow-hidden border shadow-sm">
+                                <iframe class="w-100"
+                                style="height: 380px; border:0;"
+                                src="https://maps.google.com/maps?q=Samudra%20Complex,%20C.G%20Road,%20Navrangpura,%20Ahmedabad,%20Gujarat&t=&z=16&ie=UTF8&iwloc=&output=embed"
+                                loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+                            </div>
+                        </div>
+                        <div class="col-lg-7">
+                            {% if error %}
+                            <div class="alert alert-danger rounded-4">{{ error }}</div>
+                            {% endif %}
+                            {% if success %}
+                            <div class="alert alert-success rounded-4">{{ success }}</div>
+                            {% endif %}
+                            <form action="{% url 'contact' %}" method="POST" class="bg-light p-4 rounded-4 border">
+                                {% csrf_token %}
+                                <input type="text" name="name" value="{{ form_data.name|default:'' }}" class="w-100 form-control py-3 mb-3" placeholder="Your Name" required>
+                                <input type="email" name="email" value="{{ form_data.email|default:'' }}" class="w-100 form-control py-3 mb-3" placeholder="Enter Your Email" required>
+                                <textarea name="message" class="w-100 form-control mb-3" rows="5" cols="10" placeholder="Your Message" required>{{ form_data.message|default:'' }}</textarea>
+                                <button class="w-100 btn btn-primary py-3 text-white rounded-pill fw-bold" type="submit">Send Message</button>
+                            </form>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="d-flex p-4 rounded-4 mb-3 bg-light border">
+                                <i class="fas fa-map-marker-alt fa-2x text-primary me-4"></i>
+                                <div>
+                                    <h5 class="fw-bold">Address</h5>
+                                    <p class="mb-0 text-muted small">Code Vibe Innovation, Samudra Complex, C.G Road, Ahmedabad</p>
+                                </div>
+                            </div>
+                            <div class="d-flex p-4 rounded-4 mb-3 bg-light border">
+                                <i class="fas fa-envelope fa-2x text-primary me-4"></i>
+                                <div>
+                                    <h5 class="fw-bold">Mail Us</h5>
+                                    <p class="mb-0 text-muted small">meetpidhadiya008@gmail.com</p>
+                                </div>
+                            </div>
+                            <div class="d-flex p-4 rounded-4 bg-light border">
+                                <i class="fa fa-phone-alt fa-2x text-primary me-4"></i>
+                                <div>
+                                    <h5 class="fw-bold">Telephone</h5>
+                                    <p class="mb-0 text-muted small">+91 6355971775</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Frequently Asked Questions & Fruity Sample Q&A -->
+                    <div id="faq-section" class="mt-5 pt-4 border-top">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                            <div>
+                                <span class="badge bg-light text-primary border px-3 py-2 rounded-pill mb-2">Help Center</span>
+                                <h2 class="fw-bold mb-1">Frequently Asked Questions (FAQs)</h2>
+                                <p class="text-muted small mb-0">Gujlish, Gujarati &amp; English answers connected live with Fruity Assistant.</p>
+                            </div>
+                            <button type="button" id="contact-ask-fruity-btn" class="btn btn-primary text-white rounded-pill px-4 py-2 fw-semibold" onclick="window.openFruityBot && window.openFruityBot()">
+                                <i class="fas fa-robot me-2"></i>Ask Fruity Live
+                            </button>
+                        </div>
+
+                        <div class="d-flex flex-wrap gap-2 mb-4" id="faq-category-tabs">
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 faq-filter-pill active" data-faq-cat="all">All</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 faq-filter-pill" data-faq-cat="delivery">Delivery</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 faq-filter-pill" data-faq-cat="payment">Payment &amp; COD</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 faq-filter-pill" data-faq-cat="refund">Refunds</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 faq-filter-pill" data-faq-cat="tracking">Tracking &amp; Cancel</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 faq-filter-pill" data-faq-cat="guide">Storage Guide</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 faq-filter-pill" data-faq-cat="offers">Offers &amp; Bulk</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 faq-filter-pill" data-faq-cat="contact">Contact</button>
+                        </div>
+
+                        <div class="accordion" id="fruitablesFaqAccordion">
+                            {% for faq in faqs %}
+                            <div class="accordion-item rounded-4 mb-3 border overflow-hidden shadow-sm faq-row" data-faq-cat="{{ faq.category }}">
+                                <h2 class="accordion-header" id="faq-head-{{ faq.id }}">
+                                    <button class="accordion-button {% if not forloop.first %}collapsed{% endif %} fw-semibold bg-white text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#faq-body-{{ faq.id }}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}">
+                                        <span class="me-2 badge bg-light text-primary border text-uppercase">{{ faq.category }}</span>
+                                        <span>{{ faq.question_gu }}{% if faq.question_en %} <span class="text-muted fw-normal small">— {{ faq.question_en }}</span>{% endif %}</span>
+                                    </button>
+                                </h2>
+                                <div id="faq-body-{{ faq.id }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" data-bs-parent="#fruitablesFaqAccordion">
+                                    <div class="accordion-body bg-light">
+                                        <p class="mb-2 text-dark">{{ faq.answer_gu|linebreaksbr }}</p>
+                                        {% if faq.answer_en %}
+                                        <p class="mb-0 text-muted small border-top pt-2">{{ faq.answer_en|linebreaksbr }}</p>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% empty %}
+                            <p class="text-muted">No FAQs configured yet.</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".faq-filter-pill").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            var cat = btn.dataset.faqCat;
+            document.querySelectorAll(".faq-filter-pill").forEach(function (b) { b.classList.remove("active"); });
+            btn.classList.add("active");
+            document.querySelectorAll(".faq-row").forEach(function (row) {
+                row.style.display = (cat === "all" || row.dataset.faqCat === cat) ? "" : "none";
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

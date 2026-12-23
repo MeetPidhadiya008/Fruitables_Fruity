@@ -1,0 +1,142 @@
+{% extends "index.html" %}
+{% load static %}
+{% block start %}
+
+<!-- Single Page Header start -->
+<div class="container-fluid page-header py-5">
+    <h1 class="text-center text-white display-6 fw-bold">All Refund &amp; Cancellation Orders</h1>
+    <ol class="breadcrumb justify-content-center mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'index' %}">Home</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'refunds' %}">Refunds</a></li>
+        <li class="breadcrumb-item active text-white">All Orders</li>
+    </ol>
+</div>
+<!-- Single Page Header End -->
+
+<div class="container-fluid py-5">
+    <div class="container py-4">
+
+        {% if messages %}
+            {% for msg in messages %}
+                <div class="alert alert-{% if msg.tags == 'error' %}danger{% elif msg.tags == 'info' %}info{% else %}success{% endif %} alert-dismissible fade show rounded-4" role="alert">
+                    {{ msg }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <div class="card shadow-sm border-0 rounded-4 overflow-hidden">
+            <div class="card-header bg-white border-bottom p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h4 class="mb-0 fw-bold text-dark">
+                        <i class="fas fa-history me-2 text-primary"></i>
+                        {% if view_mode == 'all' %}
+                            All Orders &amp; Refund Actions
+                        {% else %}
+                            Remaining Older Orders
+                        {% endif %}
+                    </h4>
+                    <small class="text-muted">
+                        Showing {{ total_matching }} order{{ total_matching|pluralize }}
+                        {% if view_mode == 'remaining' and total_orders > 5 %}
+                            (orders beyond latest 5)
+                        {% endif %}
+                    </small>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge bg-success rounded-pill px-3 py-2">
+                        <i class="fas fa-wallet me-1"></i> Wallet: ₹{{ wallet_balance|floatformat:2 }}
+                    </span>
+                    <a href="{% url 'refunds' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3">
+                        <i class="fas fa-arrow-left me-1"></i>Back to Latest 5
+                    </a>
+                    <a href="{% url 'all_orders' %}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                        Order History
+                    </a>
+                </div>
+            </div>
+
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                    <div class="d-flex flex-wrap gap-2">
+                        {% if total_orders > 5 %}
+                        <a href="{% url 'refunds_all' %}?view=remaining{% if status_filter and status_filter != 'all' %}&status={{ status_filter }}{% endif %}"
+                           class="btn btn-sm rounded-pill px-3 {% if view_mode == 'remaining' %}btn-primary text-white{% else %}btn-outline-primary{% endif %}">
+                            Remaining Orders ({{ remaining_count }})
+                        </a>
+                        {% endif %}
+                        <a href="{% url 'refunds_all' %}?view=all{% if status_filter and status_filter != 'all' %}&status={{ status_filter }}{% endif %}"
+                           class="btn btn-sm rounded-pill px-3 {% if view_mode == 'all' %}btn-primary text-white{% else %}btn-outline-secondary{% endif %}">
+                            All Orders ({{ total_orders }})
+                        </a>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="{% url 'refunds_all' %}?view={{ view_mode }}"
+                           class="btn btn-sm rounded-pill px-3 {% if status_filter == 'all' or not status_filter %}btn-dark text-white{% else %}btn-outline-secondary{% endif %}">
+                            All Status
+                        </a>
+                        <a href="{% url 'refunds_all' %}?view={{ view_mode }}&status=active"
+                           class="btn btn-sm rounded-pill px-3 {% if status_filter == 'active' %}btn-warning text-dark{% else %}btn-outline-warning{% endif %}">
+                            Cancellable
+                        </a>
+                        <a href="{% url 'refunds_all' %}?view={{ view_mode }}&status=cancelled"
+                           class="btn btn-sm rounded-pill px-3 {% if status_filter == 'cancelled' %}btn-danger text-white{% else %}btn-outline-danger{% endif %}">
+                            Cancelled / Refunded
+                        </a>
+                    </div>
+                </div>
+
+                {% if orders %}
+                    {% for order in orders %}
+                        {% include "_refund_order_card.html" with cancel_next="refunds_all" %}
+                    {% endfor %}
+
+                    {% if page_obj.paginator.num_pages > 1 %}
+                    <div class="pagination d-flex justify-content-center mt-4 w-100">
+                        <nav aria-label="Refund orders pagination">
+                            <ul class="pagination d-flex flex-row flex-wrap justify-content-center mb-0">
+                                {% if page_obj.has_previous %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?{% if query_params %}{{ query_params }}&{% endif %}page=1">&laquo;</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.previous_page_number }}">&lsaquo;</a>
+                                </li>
+                                {% endif %}
+
+                                {% for num in show_page %}
+                                {% if num == page_obj.paginator.ELLIPSIS %}
+                                <li class="page-item disabled"><span class="page-link border-secondary">&hellip;</span></li>
+                                {% else %}
+                                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                                    <a class="page-link {% if page_obj.number == num %}active{% endif %}" href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ num }}">{{ num }}</a>
+                                </li>
+                                {% endif %}
+                                {% endfor %}
+
+                                {% if page_obj.has_next %}
+                                <li class="page-item">
+                                    <a class="page-link" href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.next_page_number }}">&rsaquo;</a>
+                                </li>
+                                <li class="page-item">
+                                    <a class="page-link" href="?{% if query_params %}{{ query_params }}&{% endif %}page={{ page_obj.paginator.num_pages }}">&raquo;</a>
+                                </li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                    </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-box-open fa-4x text-muted mb-3"></i>
+                        <h5>No Matching Orders</h5>
+                        <p class="text-muted">No orders match the current view or filter.</p>
+                        <a href="{% url 'refunds' %}" class="btn btn-primary text-white rounded-pill px-4">Back to Refunds</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
