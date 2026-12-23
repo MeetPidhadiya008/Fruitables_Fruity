@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "python -c \"import os, subprocess, sys; env=os.environ.copy(); u=env.get('DATABASE_URL_UNPOOLED','').strip(); u and env.update(DATABASE_URL=u); sys.exit(subprocess.call([sys.executable,'manage.py','bootstrap_cloud_db'], env=env))\" && python manage.py collectstatic --noinput",
   "functions": {
     "myproject/wsgi.py": {
       "maxDuration": 60
