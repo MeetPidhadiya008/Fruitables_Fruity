@@ -214,7 +214,7 @@
                                 {% for f in featured_products %}
                                 <div class="d-flex align-items-center justify-content-start mb-3">
                                     <a href="{% url 'shop_detail' %}?new_products={{ f.id }}" class="rounded-3 me-3 flex-shrink-0 overflow-hidden shadow-sm" style="width: 64px; height: 64px;">
-                                        <img src="{{ f.products_image.url }}" class="img-fluid w-100 h-100" style="object-fit:cover;" alt="{{ f.products_name }}">
+                                        <img src="{{ f.products_image.url }}" loading="lazy" decoding="async" class="img-fluid w-100 h-100" style="object-fit:cover;" alt="{{ f.products_name }}">
                                     </a>
                                     <div class="flex-grow-1" style="min-width: 0;">
                                         <h6 class="mb-1 fw-bold text-truncate">
@@ -258,7 +258,7 @@
                             <div class="rounded position-relative fruite-item h-100 d-flex flex-column product-card-box">
                                 <div class="fruite-img">
                                     <a href="{% url 'shop_detail' %}?new_products={{ i.id }}">
-                                        <img src="{{ i.products_image.url }}" class="img-fluid w-100 rounded-top"
+                                        <img src="{{ i.products_image.url }}" loading="lazy" decoding="async" class="img-fluid w-100 rounded-top"
                                             style="height:220px; object-fit:cover;" alt="{{ i.products_name }}">
                                     </a>
                                     {% if i.is_in_stock %}

@@ -17,6 +17,8 @@ class DailyStockRefillMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if request.path.startswith(("/api/", "/static/", "/media/")):
+            return self.get_response(request)
         cycle_date = current_refill_cycle_date()
         csv_enabled = getattr(settings, "ENABLE_ORDER_CSV_SYNC", False)
         if (

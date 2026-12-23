@@ -12,6 +12,7 @@ import time
 logger = logging.getLogger(__name__)
 
 from django.conf import settings
+from django.core.cache import cache
 from django.contrib import messages
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import ValidationError
@@ -734,76 +735,91 @@ def index(request):
     else:
         wishlist_ids = []
 
-    if category_id:
-        pid = (
-            new_products.objects.filter(category_id=category_id)
+    cache_key = f"fruitables_home_public_v1_{category_id or 'all'}"
+    public_ctx = cache.get(cache_key)
+    if public_ctx is None:
+        if category_id:
+            pid = list(
+                new_products.objects.filter(category_id=category_id)
+                .prefetch_related("variants", "category", "reviews")
+                .order_by("-is_featured", "-is_trending", "-is_bestseller", "id")[:16]
+            )
+        else:
+            pid = list(
+                new_products.objects.all()
+                .prefetch_related("variants", "category", "reviews")
+                .order_by("-is_featured", "-is_trending", "-is_bestseller", "id")[:16]
+            )
+
+        cid = list(Category.objects.all())
+        product_veg = list(
+            new_products.objects.filter(category__name__icontains="Vegetable")
             .prefetch_related("variants", "category", "reviews")
-            .order_by("-is_featured", "-is_trending", "-is_bestseller", "id")[:16]
+            .order_by("-is_bestseller", "-is_trending", "id")[:12]
         )
-    else:
-        pid = (
-            new_products.objects.all()
+
+        live = _get_cached_live_home_stats()
+        banner_product = live["banner_product"]
+
+        bestseller_names = ["avocado", "figs", "broccoli", "cauliflower", "beets", "dragon fruit"]
+        classic_q = Q()
+        for b_name in bestseller_names:
+            classic_q |= Q(products_name__iexact=b_name)
+        bestsellers_list = list(
+            new_products.objects.filter(Q(is_bestseller=True) | classic_q)
             .prefetch_related("variants", "category", "reviews")
-            .order_by("-is_featured", "-is_trending", "-is_bestseller", "id")[:16]
+            .order_by("-is_bestseller", "-is_trending", "id")[:24]
         )
+        bestsellers_by_name = {p.products_name.lower(): p for p in bestsellers_list}
+        bestseller_products = []
+        seen_bs_ids = set()
+        for name in bestseller_names:
+            prod = bestsellers_by_name.get(name)
+            if prod and prod.id not in seen_bs_ids:
+                bestseller_products.append(prod)
+                seen_bs_ids.add(prod.id)
+        for prod in bestsellers_list:
+            if len(bestseller_products) >= 6:
+                break
+            if prod.id not in seen_bs_ids:
+                bestseller_products.append(prod)
+                seen_bs_ids.add(prod.id)
 
-    cid = Category.objects.all()
-    product_veg = (
-        new_products.objects.filter(category__name__icontains="Vegetable")
-        .prefetch_related("variants", "category", "reviews")
-        .order_by("-is_bestseller", "-is_trending", "id")[:12]
-    )
+        public_ctx = {
+            "pid": pid,
+            "cid": cid,
+            "product_veg": product_veg,
+            "banner_product": banner_product,
+            "bestseller_products": bestseller_products,
+            "live_stats": live,
+        }
+        public_ctx.update(_build_testimonials_context())
+        cache.set(cache_key, public_ctx, timeout=45)
 
-    live = _get_live_home_stats()
-    banner_product = live["banner_product"]
-
-    bestseller_names = ["avocado", "figs", "broccoli", "cauliflower", "beets", "dragon fruit"]
-    classic_q = Q()
-    for b_name in bestseller_names:
-        classic_q |= Q(products_name__iexact=b_name)
-    bestsellers_qs = (
-        new_products.objects.filter(Q(is_bestseller=True) | classic_q)
-        .prefetch_related("variants", "category", "reviews")
-        .order_by("-is_bestseller", "-is_trending", "id")
-    )
-    bestsellers_list = list(bestsellers_qs)
-    bestsellers_by_name = {p.products_name.lower(): p for p in bestsellers_list}
-    bestseller_products = []
-    seen_bs_ids = set()
-    for name in bestseller_names:
-        prod = bestsellers_by_name.get(name)
-        if prod and prod.id not in seen_bs_ids:
-            bestseller_products.append(prod)
-            seen_bs_ids.add(prod.id)
-    for prod in bestsellers_list:
-        if len(bestseller_products) >= 6:
-            break
-        if prod.id not in seen_bs_ids:
-            bestseller_products.append(prod)
-            seen_bs_ids.add(prod.id)
-
-    ctx = {
-        "pid": pid,
-        "cid": cid,
-        "wishlist_ids": wishlist_ids,
-        "product_veg": product_veg,
-        "banner_product": banner_product,
-        "bestseller_products": bestseller_products,
-        "live_stats": live,
-    }
-    ctx.update(_build_testimonials_context())
+    ctx = {**public_ctx, "wishlist_ids": wishlist_ids}
     return render(request, "index.html", ctx)
 
 
-def live_stats(request):
+def _get_cached_live_home_stats():
+    cached = cache.get("fruitables_live_home_stats_v1")
+    if cached is not None:
+        return cached
     live = _get_live_home_stats()
-    return JsonResponse({
+    cache.set("fruitables_live_home_stats_v1", live, timeout=30)
+    return live
+
+
+def live_stats(request):
+    live = _get_cached_live_home_stats()
+    resp = JsonResponse({
         "banner_price": live["banner_price"],
         "satisfied_customers": live["satisfied_customers"],
         "quality_of_service": live["quality_of_service"],
         "quality_certificates": live["quality_certificates"],
         "available_products": live["available_products"],
     })
+    resp["Cache-Control"] = "public, max-age=15, s-maxage=30, stale-while-revalidate=60"
+    return resp
 
 
 def _render_shop_listing(request, pid, extra_context=None):
@@ -2510,6 +2526,15 @@ def testimonials_api(request):
     rating_filter = int(raw_rating) if raw_rating in ("4", "5") else None
     query = (request.GET.get("q") or "").strip()
 
+    t_cache_key = None
+    if not query:
+        t_cache_key = f"fruitables_testimonials_v1_{page_num}_{per_page}_{rating_filter or 'all'}"
+        cached_payload = cache.get(t_cache_key)
+        if cached_payload is not None:
+            resp = JsonResponse(cached_payload)
+            resp["Cache-Control"] = "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
+            return resp
+
     ctx = _build_testimonials_context(
         page_num=page_num,
         per_page=per_page,
@@ -2531,7 +2556,7 @@ def testimonials_api(request):
             "avatar_style": t.avatar_style,
         })
 
-    return JsonResponse({
+    payload = {
         "total": ctx["total_testimonials"],
         "five_star_count": ctx["five_star_count"],
         "four_star_count": ctx["four_star_count"],
@@ -2543,7 +2568,13 @@ def testimonials_api(request):
         "has_prev": page_obj.has_previous(),
         "has_next": page_obj.has_next(),
         "items": items,
-    })
+    }
+    if t_cache_key:
+        cache.set(t_cache_key, payload, timeout=60)
+    resp = JsonResponse(payload)
+    if not query:
+        resp["Cache-Control"] = "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
+    return resp
 
 
 def privacy_policy(request):
@@ -3050,17 +3081,22 @@ def fruity_bot_reset(request):
 
 def fruity_bot_faqs(request):
     """Return active Fruity FAQs dynamically for Help/FAQ UI."""
-    faqs = BotFAQ.objects.filter(is_active=True).order_by("sort_order", "id")
-    data = [
-        {
-            "id": f.id,
-            "category": f.category,
-            "question_gu": f.question_gu,
-            "question_en": f.question_en,
-            "answer_gu": f.answer_gu,
-            "answer_en": f.answer_en,
-        }
-        for f in faqs
-    ]
-    return JsonResponse({"faqs": data})
+    data = cache.get("fruitables_bot_faqs_v1")
+    if data is None:
+        faqs = BotFAQ.objects.filter(is_active=True).order_by("sort_order", "id")
+        data = [
+            {
+                "id": f.id,
+                "category": f.category,
+                "question_gu": f.question_gu,
+                "question_en": f.question_en,
+                "answer_gu": f.answer_gu,
+                "answer_en": f.answer_en,
+            }
+            for f in faqs
+        ]
+        cache.set("fruitables_bot_faqs_v1", data, timeout=300)
+    resp = JsonResponse({"faqs": data})
+    resp["Cache-Control"] = "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+    return resp
 

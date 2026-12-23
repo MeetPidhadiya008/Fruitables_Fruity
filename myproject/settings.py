@@ -163,6 +163,16 @@ _DATABASE_URL = (
 )
 _DB_ENGINE = os.environ.get('DJANGO_DB_ENGINE', 'postgresql' if _DATABASE_URL else 'sqlite').strip().lower()
 
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'fruitables-cache',
+        'OPTIONS': {
+            'MAX_ENTRIES': 200,
+        },
+    }
+}
+
 if _DATABASE_URL and _DATABASE_URL.startswith(('postgres://', 'postgresql://')):
     _parsed = urlparse(_DATABASE_URL)
     _query = parse_qs(_parsed.query)
@@ -191,8 +201,8 @@ if _DATABASE_URL and _DATABASE_URL.startswith(('postgres://', 'postgresql://')):
             'PASSWORD': unquote(_parsed.password or ''),
             'HOST': _host,
             'PORT': str(_parsed.port or 5432),
-            'CONN_MAX_AGE': 0 if (_is_pooled or IS_VERCEL) else int(os.environ.get('POSTGRES_CONN_MAX_AGE', '60')),
-            'CONN_HEALTH_CHECKS': not _is_pooled,
+            'CONN_MAX_AGE': int(os.environ.get('POSTGRES_CONN_MAX_AGE', '60')),
+            'CONN_HEALTH_CHECKS': True,
             'OPTIONS': _options,
         }
     }

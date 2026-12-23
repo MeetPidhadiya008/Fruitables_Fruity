@@ -396,7 +396,7 @@
                                 <div class="rounded position-relative fruite-item h-100 product-card-box d-flex flex-column">
                                     <div class="fruite-img">
                                         <a href="{% url 'shop_detail' %}?new_products={{ i.id }}">
-                                            <img src="{{ i.products_image.url }}" class="img-fluid w-100 rounded-top"
+                                            <img src="{{ i.products_image.url }}" loading="lazy" decoding="async" class="img-fluid w-100 rounded-top"
                                                 style="height:220px; object-fit:cover;" alt="{{ i.products_name }}">
                                         </a>
                                         {% if i.is_in_stock %}
@@ -474,7 +474,7 @@
                 <div class="rounded position-relative vesitable-item bg-white d-flex flex-column product-card-box">
                     <div class="vesitable-img">
                         <a href="{% url 'shop_detail' %}?new_products={{ i.id }}">
-                            <img src="{{ i.products_image.url }}" class="img-fluid w-100 rounded-top"
+                            <img src="{{ i.products_image.url }}" loading="lazy" decoding="async" class="img-fluid w-100 rounded-top"
                                 style="height:220px; object-fit:cover;" alt="{{ i.products_name }}">
                         </a>
                         {% if i.is_in_stock %}
@@ -563,7 +563,7 @@
                 </div>
                 <div class="col-lg-6">
                     <div class="position-relative text-center">
-                        <img src="{% static 'img/baner-1.png' %}" class="img-fluid w-100 rounded" alt="{{ banner_product.products_name|default:'Fresh Apples' }}">
+                        <img src="{% static 'img/baner-1.png' %}" loading="lazy" decoding="async" class="img-fluid w-100 rounded" alt="{{ banner_product.products_name|default:'Fresh Apples' }}">
                         <div class="d-flex align-items-center justify-content-center bg-white rounded-circle position-absolute shadow-lg"
                             style="width: 140px; height: 140px; top: 10px; left: 10px; border: 4px solid rgba(129, 196, 8, 0.25);">
                             <div class="d-flex align-items-center gap-1">
@@ -598,7 +598,7 @@
                         <div class="row align-items-center">
                             <div class="col-5 text-center">
                                 <a href="{% url 'shop_detail' %}?new_products={{ p.id }}">
-                                    <img src="{{ p.products_image.url }}" class="img-fluid rounded-circle shadow-sm"
+                                    <img src="{{ p.products_image.url }}" loading="lazy" decoding="async" class="img-fluid rounded-circle shadow-sm"
                                         style="width:120px; height:120px; object-fit:cover;" alt="{{ p.products_name }}">
                                 </a>
                             </div>
@@ -1176,6 +1176,7 @@
 
         // Real-time refresh for banner price and home counters
         function refreshHomeLiveStats() {
+            if (document.hidden) return;
             var priceEl = document.getElementById("banner-apple-price");
             var custEl = document.getElementById("stat-customers");
             if (!priceEl && !custEl) return;
@@ -1255,7 +1256,7 @@
             }
 
             if (document.getElementById("banner-apple-price") || document.getElementById("stat-customers")) {
-                setInterval(refreshHomeLiveStats, 5000);
+                setInterval(refreshHomeLiveStats, 30000);
                 window.addEventListener("focus", refreshHomeLiveStats);
             }
         });
