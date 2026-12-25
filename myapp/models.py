@@ -640,3 +640,55 @@ class Testimonial(models.Model):
     def __str__(self):
         return f"{self.customer_name} ({self.rating}★) - {self.role_location}"
 
+
+class SavedAddress(models.Model):
+    """Per-user saved delivery addresses at checkout (strict max 4 per user)."""
+
+    MAX_PER_USER = 4
+    LABEL_CHOICES = (
+        ("Home", "Home"),
+        ("Office", "Office"),
+        ("Other", "Other"),
+    )
+
+    user = models.ForeignKey(app_user, on_delete=models.CASCADE, related_name="saved_addresses")
+    label = models.CharField(max_length=20, choices=LABEL_CHOICES, default="Home")
+    first_name = models.CharField(max_length=100, blank=True, default="")
+    last_name = models.CharField(max_length=100, blank=True, default="")
+    company = models.CharField(max_length=200, blank=True, default="")
+    address = models.TextField()
+    city = models.CharField(max_length=100)
+    zipcode = models.CharField(max_length=20)
+    country = models.CharField(max_length=100, default="India")
+    mobile = models.CharField(max_length=15, blank=True, default="")
+    email = models.EmailField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "-id"]
+        indexes = [
+            models.Index(fields=["user", "-updated_at"], name="myapp_savedaddr_user_idx"),
+        ]
+        verbose_name = "Saved Address"
+        verbose_name_plural = "Saved Addresses"
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "label": self.label,
+            "first_name": self.first_name or "",
+            "last_name": self.last_name or "",
+            "company": self.company or "",
+            "address": self.address or "",
+            "city": self.city or "",
+            "zipcode": self.zipcode or "",
+            "country": self.country or "India",
+            "mobile": self.mobile or "",
+            "email": self.email or "",
+        }
+
+    def __str__(self):
+        return f"{self.user_id} [{self.label}] {self.address[:40]}, {self.city}"
+
+

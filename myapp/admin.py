@@ -19,6 +19,7 @@ from .models import (
     PowerBIEventLog,
     BotFAQ,
     BotQuestionLog,
+    SavedAddress,
     Testimonial,
 )
 
@@ -200,5 +201,12 @@ class TestimonialAdmin(admin.ModelAdmin):
     list_filter = ("rating", "is_featured", "is_active")
     search_fields = ("customer_name", "role_location", "quote", "product_tag")
     list_editable = ("is_featured", "is_active")
+
+
+@admin.register(SavedAddress)
+class SavedAddressAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "label", "city", "zipcode", "country", "updated_at")
+    list_filter = ("label", "country")
+    search_fields = ("user__email", "address", "city", "zipcode", "mobile")
 
 

@@ -195,3 +195,22 @@ body {
         transform: translateY(0) scale(1);
     }
 }
+
+@media (max-width: 767.98px) {
+    .auth-bg-orb {
+        filter: none;
+        opacity: 0.25;
+    }
+    .register-box {
+        backdrop-filter: none;
+        padding: 26px 20px;
+        border-radius: 22px;
+    }
+    .register-box input {
+        font-size: 16px;
+    }
+    .register-box button,
+    .register-box a {
+        touch-action: manipulation;
+    }
+}

@@ -43,6 +43,8 @@ def _dummy_image(name="test.jpg"):
 
 class FruitablesTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
         self.cat_fruits = Category.objects.create(name="Fruits")
         self.cat_juicy = Category.objects.create(name="Juicy Fruits")
         self.cat_veg = Category.objects.create(name="Vegetables")
@@ -1792,8 +1794,8 @@ class FruitablesTests(TestCase):
         self.assertIn("hero-carousel-3d", home_html)
         self.assertIn("hover-drop-badge", home_html)
         self.assertIn("Drop to Basket", home_html)
-        self.assertIn("style.css?v=20261216g", home_html)
-        self.assertIn("main.js?v=20261216e", home_html)
+        self.assertIn("style.css?v=20261226a", home_html)
+        self.assertIn("main.js?v=20261226a", home_html)
         self.assertIn("site-theme-toggle", home_html)
         self.assertIn("fruity-lang-bar", home_html)
         self.assertNotIn("back-to-top", home_html)
@@ -2203,12 +2205,17 @@ class FruitablesTests(TestCase):
         detail_html = self.client.get(reverse("shop_detail") + f"?new_products={self.apple.id}").content.decode()
         self.assertIn('class="d-flex justify-content-between align-items-center fruite-name w-100"', detail_html)
 
-        # 3. Checkout renders Zomato/Swiggy-style location presets & suggested_address
+        # 3. Checkout renders empty-first per-user SavedAddress UI (no shared hardcoded presets)
         chk_resp = self.client.get(reverse("chackout"))
         chk_html = chk_resp.content.decode()
-        for key in ("suggested", "home", "office", "work", "other"):
-            self.assertIn(f'data-loc-key="{key}"', chk_html)
-        self.assertIn('id="checkout-suggested-loc"', chk_html)
+        self.assertIn('id="checkout-saved-addresses"', chk_html)
+        self.assertIn('id="saved-addresses-grid"', chk_html)
+        self.assertIn('id="save-address-btn"', chk_html)
+        form_start = chk_html.find('id="checkout-form"')
+        form_html = chk_html[form_start:chk_html.find('</form>', form_start)]
+        for leaked in ("Samudra Complex", "Green Valley Residency", "Pinnacle Business Park", "Titanium City Centre", "Shivalik Avenue"):
+            self.assertNotIn(leaked, form_html)
+        self.assertNotIn('data-loc-key="suggested"', chk_html)
 
     def test_cart_suggestion_steppers_scroll_safety_and_single_use_tiered_coupons(self):
         # 1. Seeded tiered coupons exist for every user (FRUIT50 .. FRUIT500, 1x/user)
@@ -3117,6 +3124,247 @@ class HighConcurrencyOrderTests(TransactionTestCase):
                     rows = list(csv.DictReader(fh))
                 csv_order_ids = {int(r["order_id"]) for r in rows}
                 self.assertTrue(set(created_ids).issubset(csv_order_ids))
+
+
+class SavedAddressAndInstantCartTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        from myapp.models import SavedAddress
+        cache.clear()
+        self.SavedAddress = SavedAddress
+        self.cat = Category.objects.create(name="Fresh Fruits")
+        self.prod = new_products.objects.create(
+            products_name="Test Mango",
+            products_price=Decimal("100.00"),
+            products_image=_dummy_image("mango_addr.gif"),
+            category=self.cat,
+            stock_qty=50,
+        )
+        self.user_a = app_user.objects.create(
+            name="Alice Patel",
+            email="alice_addr@example.com",
+            password="hashed_password_placeholder",
+            phoneno="9876543210",
+        )
+        self.user_b = app_user.objects.create(
+            name="Bob Shah",
+            email="bob_addr@example.com",
+            password="hashed_password_placeholder",
+            phoneno="9876500000",
+        )
+
+    def _login_user(self, client, user):
+        session = client.session
+        session["user_id"] = user.id
+        session["user_name"] = user.name
+        session.save()
+
+    def test_empty_first_checkout_and_max_four_saved_addresses_with_isolation(self):
+        from django.test import Client
+        ca, cb = Client(), Client()
+        self._login_user(ca, self.user_a)
+        self._login_user(cb, self.user_b)
+
+        # Unauthenticated save_address rejected
+        anon_resp = Client().post(
+            reverse("save_address"),
+            data=json.dumps({"label": "Home", "address": "1 A", "city": "Surat", "zipcode": "395001"}),
+            content_type="application/json",
+        )
+        self.assertEqual(anon_resp.status_code, 401)
+
+        # First-time checkout has empty address fields & 0 / 4 saved (ignore store footer contact text)
+        chk = ca.get(reverse("chackout")).content.decode()
+        chk_form_start = chk.find('id="checkout-form"')
+        chk_form = chk[chk_form_start:chk.find('</form>', chk_form_start)]
+        self.assertIn("0 / 4 Saved", chk_form)
+        self.assertNotIn("Samudra Complex", chk_form)
+        self.assertNotIn("Green Valley", chk_form)
+        self.assertNotIn('value="Samudra', chk_form)
+        self.assertRegex(chk_form, r'name="address"[^>]*placeholder="House no\., building, street, area"')
+
+        # Save 4 addresses (Home, Office, Other, Home)
+        labels = ["Home", "Office", "Other", "Home"]
+        created_ids = []
+        for idx, lbl in enumerate(labels, start=1):
+            resp = ca.post(
+                reverse("save_address"),
+                data=json.dumps({
+                    "label": lbl,
+                    "first_name": "Alice",
+                    "last_name": "Patel",
+                    "company": f"Block {idx}",
+                    "address": f"{idx}0 Main Street",
+                    "city": "Surat",
+                    "zipcode": f"39500{idx}",
+                    "country": "India",
+                    "mobile": "9876543210",
+                    "email": "alice_addr@example.com",
+                }),
+                content_type="application/json",
+            )
+            self.assertEqual(resp.status_code, 200, resp.content)
+            body = resp.json()
+            self.assertEqual(body["status"], "saved")
+            self.assertEqual(body["count"], idx)
+            created_ids.append(body["address"]["id"])
+
+        # 5th address blocked with limit_reached (400)
+        fifth = ca.post(
+            reverse("save_address"),
+            data=json.dumps({
+                "label": "Office",
+                "address": "50 Overflow Road",
+                "city": "Surat",
+                "zipcode": "395005",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(fifth.status_code, 400)
+        self.assertEqual(fifth.json()["status"], "limit_reached")
+
+        # Updating an existing address works even at 4/4
+        upd = ca.post(
+            reverse("save_address"),
+            data=json.dumps({
+                "address_id": created_ids[0],
+                "label": "Office",
+                "address": "10 Updated Street",
+                "city": "Vadodara",
+                "zipcode": "390001",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(upd.status_code, 200)
+        self.assertEqual(upd.json()["address"]["address"], "10 Updated Street")
+        self.assertEqual(upd.json()["address"]["label"], "Office")
+        self.assertEqual(upd.json()["count"], 4)
+
+        # User isolation: User B sees 0 saved & cannot edit/delete User A's address
+        chk_b = cb.get(reverse("chackout")).content.decode()
+        self.assertIn("0 / 4 Saved", chk_b)
+        self.assertNotIn("10 Updated Street", chk_b)
+        b_edit = cb.post(
+            reverse("save_address"),
+            data=json.dumps({
+                "address_id": created_ids[0],
+                "label": "Home",
+                "address": "Hack",
+                "city": "Hack",
+                "zipcode": "111111",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(b_edit.status_code, 404)
+        b_del = cb.post(reverse("delete_address", args=[created_ids[0]]))
+        self.assertEqual(b_del.status_code, 404)
+
+        # Delete frees a slot so a new address can be saved
+        d_ok = ca.post(reverse("delete_address", args=[created_ids[0]]))
+        self.assertEqual(d_ok.status_code, 200)
+        self.assertEqual(d_ok.json()["count"], 3)
+        re_add = ca.post(
+            reverse("save_address"),
+            data=json.dumps({
+                "label": "Home",
+                "address": "99 Fresh Lane",
+                "city": "Rajkot",
+                "zipcode": "360001",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(re_add.status_code, 200)
+        self.assertEqual(re_add.json()["count"], 4)
+
+        # Place order with save_address_on_order=1 at 4/4 still succeeds without creating 5th
+        add_r = ca.post(
+            reverse("add_to_cart"),
+            data=json.dumps({"product_id": self.prod.id, "quantity": 1}),
+            content_type="application/json",
+        )
+        self.assertEqual(add_r.status_code, 200)
+        ord_r = ca.post(reverse("place_order"), {
+            "first_name": "Alice",
+            "last_name": "Patel",
+            "address": "77 Order Road",
+            "city": "Ahmedabad",
+            "country": "India",
+            "zipcode": "380001",
+            "mobile": "9876543210",
+            "email": "alice_addr@example.com",
+            "payment_method": "COD",
+            "save_address_on_order": "1",
+            "save_address_label": "Other",
+        })
+        self.assertEqual(ord_r.status_code, 200, ord_r.content)
+        self.assertEqual(self.SavedAddress.objects.filter(user=self.user_a).count(), 4)
+
+    def test_place_order_save_on_order_when_below_limit_and_optimized_cart_wishlist(self):
+        from django.test import Client
+        c = Client()
+        self._login_user(c, self.user_b)
+
+        # Add, update, wishlist round-trip
+        a1 = c.post(
+            reverse("add_to_cart"),
+            data=json.dumps({"product_id": self.prod.id, "quantity": 2}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(a1["status"], "added")
+        self.assertEqual(a1["cart_count"], 2)
+
+        u1 = c.post(
+            reverse("update_cart", args=[self.prod.id, "increase"]),
+            data={"item_id": a1["item_id"]},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        ).json()
+        self.assertEqual(u1["item_qty"], 3)
+        self.assertEqual(u1["cart_count"], 3)
+
+        w1 = c.post(
+            reverse("add_to_wishlist"),
+            data=json.dumps({"product_id": self.prod.id}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(w1["status"], "added")
+        self.assertEqual(w1["wishlist_count"], 1)
+        w2 = c.post(
+            reverse("add_to_wishlist"),
+            data=json.dumps({"product_id": self.prod.id}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(w2["status"], "removed")
+        self.assertEqual(w2["wishlist_count"], 0)
+
+        # Place order with save_address_on_order=1 creates SavedAddress for user_b
+        ord_r = c.post(reverse("place_order"), {
+            "first_name": "Bob",
+            "last_name": "Shah",
+            "address": "12 Lake View",
+            "city": "Surat",
+            "country": "India",
+            "zipcode": "395007",
+            "mobile": "9876500000",
+            "email": "bob_addr@example.com",
+            "payment_method": "COD",
+            "save_address_on_order": "1",
+            "save_address_label": "Home",
+        })
+        self.assertEqual(ord_r.status_code, 200, ord_r.content)
+        self.assertEqual(self.SavedAddress.objects.filter(user=self.user_b, label="Home").count(), 1)
+
+        # Navbar structure sanity check: Cart icon visible outside mobile collapse & Shop link present
+        home_html = c.get(reverse("index")).content.decode()
+        self.assertIn('id="nav-cart-link"', home_html)
+        self.assertIn('id="fr-nav-progress"', home_html)
+        self.assertIn("style.css?v=20261226a", home_html)
+        self.assertIn("main.js?v=20261226a", home_html)
+        collapse_idx = home_html.find('id="navbarCollapse"')
+        cart_idx = home_html.find('id="nav-cart-link"')
+        self.assertTrue(0 < cart_idx < collapse_idx or collapse_idx < cart_idx)
+        # Ensure nav-cart-link is NOT nested inside navbarCollapse
+        self.assertNotIn('id="nav-cart-link"', home_html[collapse_idx : home_html.find("</nav>", collapse_idx)])
+
 
 
 

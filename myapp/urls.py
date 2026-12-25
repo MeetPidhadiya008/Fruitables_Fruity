@@ -53,4 +53,6 @@ urlpatterns = [
     path("api/bot/reset/", views.fruity_bot_reset, name="fruity_bot_reset"),
     path("api/bot/faqs/", views.fruity_bot_faqs, name="fruity_bot_faqs"),
     path("api/testimonials/", views.testimonials_api, name="testimonials_api"),
+    path("api/addresses/save/", views.save_address, name="save_address"),
+    path("api/addresses/<int:address_id>/delete/", views.delete_address, name="delete_address"),
 ]

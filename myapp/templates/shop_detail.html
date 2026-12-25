@@ -574,54 +574,90 @@
 
         btn.addEventListener("click", function (e) {
             e.preventDefault();
-            if (typeof window.triggerCartMotionPause === "function") {
-                window.triggerCartMotionPause(7000);
+            if (window.IS_USER_LOGGED_IN === false) {
+                window.location.href = "/login";
+                return;
             }
-            var payload = { product_id: btn.dataset.productId, quantity: readQty() };
+            var addQty = readQty();
+            var productId = String(btn.dataset.productId || "");
+            var vLbl = (btn.dataset.variantLabel || (detailStepper && detailStepper.dataset.activeVariant) || "").trim();
+            var key = productId + "__" + vLbl.toLowerCase();
+            var payload = { product_id: productId, quantity: addQty };
             if (btn.dataset.variantId) payload.variant_id = btn.dataset.variantId;
-            if (btn.dataset.variantLabel) payload.variant_label = btn.dataset.variantLabel;
+            if (vLbl) payload.variant_label = vLbl;
 
-            fetch("/add_to_cart/", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": getCookie("csrftoken")
-                },
-                body: JSON.stringify(payload)
-            })
-            .then(function (res) { return res.json(); })
-            .then(function (data) {
-                if (data.status === "login_required") {
-                    window.location.href = "/login";
-                } else if (data.status === "out_of_stock") {
-                    if (typeof showToast === "function") {
-                        showToast(data.message || "Out of stock!", true);
+            // 0ms immediate optimistic UI update!
+            var prevMap = JSON.parse(JSON.stringify(window.FRUITABLES_CART_MAP || {}));
+            var prevBadge = parseInt((document.getElementById("nav-cart-badge") || {}).textContent || "0", 10) || 0;
+            window.FRUITABLES_CART_MAP = window.FRUITABLES_CART_MAP || {};
+            var cur = window.FRUITABLES_CART_MAP[key];
+            window.FRUITABLES_CART_MAP[key] = {
+                item_id: cur ? cur.item_id : null,
+                product_id: parseInt(productId, 10),
+                variant_label: vLbl,
+                quantity: (cur ? cur.quantity : 0) + addQty
+            };
+            if (typeof updateNavbarCartCount === "function") {
+                updateNavbarCartCount(prevBadge + addQty);
+            }
+            if (typeof window.syncCartSteppers === "function") {
+                window.syncCartSteppers();
+            }
+            if (typeof showToast === "function") {
+                showToast("Added " + (vLbl ? "(" + vLbl + ") " : "") + "to cart!");
+            }
+            document.dispatchEvent(new CustomEvent("fruitables:cart-added", { detail: { button: btn, data: { optimistic: true } } }));
+
+            if (typeof window.triggerCartMotionPause === "function") {
+                window.triggerCartMotionPause(4500);
+            }
+
+            var runReq = function () {
+                return fetch("/add_to_cart/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": getCookie("csrftoken")
+                    },
+                    body: JSON.stringify(payload)
+                })
+                .then(function (res) {
+                    return res.json().then(function (d) { return { status: res.status, data: d }; });
+                })
+                .then(function (result) {
+                    var data = result.data || {};
+                    if (result.status === 401 || data.status === "login_required") {
+                        window.location.href = "/login";
+                    } else if (data.status === "out_of_stock" || data.status === "error") {
+                        window.FRUITABLES_CART_MAP = prevMap;
+                        if (typeof updateNavbarCartCount === "function") updateNavbarCartCount(prevBadge);
+                        if (typeof window.syncCartSteppers === "function") window.syncCartSteppers();
+                        if (typeof showToast === "function") showToast(data.message || "Out of stock!", true);
+                    } else if (data.status === "added") {
+                        if (window.FRUITABLES_CART_MAP[key] && data.item_id) {
+                            window.FRUITABLES_CART_MAP[key].item_id = data.item_id;
+                        }
+                        if (!window._fruitablesCartPending || (window._fruitablesCartPending[key] || 0) <= 1) {
+                            if (data.cart_map) window.FRUITABLES_CART_MAP = data.cart_map;
+                            if (typeof updateNavbarCartCount === "function") updateNavbarCartCount(data.cart_count);
+                            if (typeof window.syncCartSteppers === "function") window.syncCartSteppers();
+                        }
                     }
-                } else if (data.status === "added") {
-                    if (typeof updateNavbarCartCount === "function") {
-                        updateNavbarCartCount(data.cart_count);
+                })
+                .catch(function () {
+                    if (!window._fruitablesCartPending || (window._fruitablesCartPending[key] || 0) <= 1) {
+                        window.FRUITABLES_CART_MAP = prevMap;
+                        if (typeof updateNavbarCartCount === "function") updateNavbarCartCount(prevBadge);
+                        if (typeof window.syncCartSteppers === "function") window.syncCartSteppers();
+                        if (typeof showToast === "function") showToast("Something went wrong. Please try again.", true);
                     }
-                    if (typeof showToast === "function") {
-                        showToast("Added " + (data.variant_label ? "(" + data.variant_label + ") " : "") + "to cart!");
-                    }
-                    document.dispatchEvent(new CustomEvent("fruitables:cart-added", { detail: { button: btn, data: data } }));
-                    if (data.cart_map) {
-                        window.FRUITABLES_CART_MAP = data.cart_map;
-                    }
-                    if (typeof window.syncCartSteppers === "function") {
-                        window.syncCartSteppers();
-                    }
-                } else {
-                    if (typeof showToast === "function") {
-                        showToast("Something went wrong. Please try again.", true);
-                    }
-                }
-            })
-            .catch(function () {
-                if (typeof showToast === "function") {
-                    showToast("Something went wrong. Please try again.", true);
-                }
-            });
+                });
+            };
+            if (typeof window.enqueueCartOp === "function") {
+                window.enqueueCartOp(key, runReq);
+            } else {
+                runReq();
+            }
         });
     });
 </script>

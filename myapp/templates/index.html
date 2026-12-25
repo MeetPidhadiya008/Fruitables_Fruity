@@ -5,7 +5,7 @@
 <head>
     <meta charset="utf-8">
     <title>Fruitables — Fresh Fruits &amp; Vegetables</title>
-    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport">
     <meta content="fresh fruits, organic vegetables, grocery delivery, Ahmedabad" name="keywords">
     <meta content="Farm-fresh seasonal fruits, organic vegetables, and everyday herbs delivered fresh across Ahmedabad." name="description">
 
@@ -32,7 +32,7 @@
 
     <!-- Template Stylesheet -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2381c408'/%3E%3Cpath d='M46 18C30 18 18 28 18 44c8 0 18-3 24-11-4 2-10 3-14 2 6-5 12-10 18-17z' fill='%23ffffff'/%3E%3C/svg%3E">
-    <link href="{% static 'css/style.css' %}?v=20261216g" rel="stylesheet">
+    <link href="{% static 'css/style.css' %}?v=20261226a" rel="stylesheet">
     <script>
         (function () {
             try {
@@ -46,6 +46,8 @@
 </head>
 
 <body>
+    <!-- Instant navigation progress indicator -->
+    <div id="fr-nav-progress" aria-hidden="true"></div>
     <!-- makes Django set the CSRF cookie on every page, so the Add to cart / Wishlist buttons (fetch POST) work for new visitors too -->
     <div class="d-none">{% csrf_token %}</div>
 
@@ -68,28 +70,96 @@
         </div>
         <div class="container px-0">
             <nav class="navbar navbar-light navbar-expand-xl">
-                <a href="{% url 'index' %}" class="navbar-brand d-flex align-items-center gap-2">
-                    <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white shadow-sm"
-                          style="width: 38px; height: 38px; background: linear-gradient(135deg, #72b800, #ffb524);">
+                <a href="{% url 'index' %}" class="navbar-brand d-flex align-items-center gap-2 me-2">
+                    <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white shadow-sm brand-icon-box">
                         <i class="fas fa-leaf"></i>
                     </span>
                     <h1 class="display-6 mb-0 brand-wordmark">Fruitables<span class="brand-dot"></span></h1>
                 </a>
-                <div class="d-flex align-items-center gap-2 order-xl-3 ms-auto ms-xl-2 me-2 me-xl-0">
+
+                <div class="d-flex align-items-center gap-2 order-xl-3 ms-auto ms-xl-2 nav-action-bar">
                     <button type="button"
                             id="site-theme-toggle"
-                            class="btn nav-action-pill site-theme-toggle-btn border-0 px-2 px-sm-3 d-inline-flex align-items-center gap-1"
+                            class="btn nav-action-pill site-theme-toggle-btn border-0 px-2 px-xl-3 d-inline-flex align-items-center gap-1"
                             aria-label="Toggle Day and Night mode"
                             aria-pressed="false"
                             title="Switch to Night (Dark) Mode">
                         <i class="fas fa-moon text-primary"></i>
-                        <span class="theme-label d-none d-sm-inline small fw-bold">Night</span>
+                        <span class="theme-label d-none d-xl-inline small fw-bold">Night</span>
                     </button>
-                    <button class="navbar-toggler py-2 px-3 rounded-3 border-0 bg-light" type="button" data-bs-toggle="collapse"
-                        data-bs-target="#navbarCollapse">
+
+                    <!-- Wishlist Icon (desktop bar; mirrored in mobile drawer below) -->
+                    <a href="{% url 'wishlist' %}" id="nav-wishlist-link"
+                       class="position-relative nav-action-pill text-decoration-none d-none d-xl-inline-flex"
+                       title="Wishlist" aria-label="Wishlist">
+                        <i id="nav-wishlist-icon"
+                           class="{% if wishlist_count > 0 %}fas text-danger{% else %}far text-muted{% endif %} fa-heart fs-5">
+                        </i>
+                        <span id="nav-wishlist-badge"
+                              class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger {% if wishlist_count <= 0 %}d-none{% endif %}">
+                            {{ wishlist_count }}
+                        </span>
+                    </a>
+
+                    <!-- Cart Basket Icon (always visible on BOTH mobile & desktop) -->
+                    <a href="{% url 'cart' %}" id="nav-cart-link"
+                       class="position-relative nav-action-pill text-decoration-none"
+                       title="Shopping Basket" aria-label="Shopping Cart">
+                        <i class="fa fa-shopping-bag fs-5 text-primary"></i>
+                        <span id="nav-cart-badge"
+                              class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-secondary text-dark {% if cart_count <= 0 %}d-none{% endif %}">
+                            {{ cart_count }}
+                        </span>
+                    </a>
+
+                    <!-- User Dropdown (desktop bar; mirrored cleanly in mobile drawer below) -->
+                    {% if request.session.user_id %}
+                    <div class="nav-item dropdown my-auto d-none d-xl-block">
+                        <a class="nav-link dropdown-toggle p-0 nav-action-pill" href="#" id="userDropdown" role="button"
+                            data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
+                            <i class="fas fa-user fs-5 text-primary"></i>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                            <li>
+                                <a class="dropdown-item" href="{% url 'profile' %}">
+                                    <i class="bi bi-person me-1"></i> Profile &amp; Orders
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item text-success fw-semibold" href="{% url 'profile' %}#wallet">
+                                    <i class="fas fa-wallet me-1"></i> Wallet: ₹{{ wallet_balance|floatformat:2 }}
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form method="post" action="{% url 'logout' %}" class="m-0">
+                                    {% csrf_token %}
+                                    <button type="submit" class="dropdown-item text-danger">
+                                        <i class="bi bi-box-arrow-right me-1"></i> Logout
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                    {% else %}
+                    <div class="nav-item dropdown my-auto d-none d-xl-block">
+                        <a class="nav-link dropdown-toggle p-0 nav-action-pill" href="#" id="guestDropdown" role="button"
+                            data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu">
+                            <i class="fas fa-user fs-5 text-primary"></i>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="guestDropdown">
+                            <li><a class="dropdown-item" href="{% url 'login' %}">Login</a></li>
+                            <li><a class="dropdown-item" href="{% url 'register' %}">Signup</a></li>
+                        </ul>
+                    </div>
+                    {% endif %}
+
+                    <button class="navbar-toggler border-0 bg-light" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
                         <span class="fa fa-bars text-primary"></span>
                     </button>
                 </div>
+
                 <div class="collapse navbar-collapse" id="navbarCollapse">
                     <div class="navbar-nav mx-auto">
                         <a href="{% url 'index' %}"
@@ -107,7 +177,7 @@
                         </a>
 
                         <div class="nav-item dropdown">
-                            <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">
+                            <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" role="button" aria-expanded="false">
                                 Pages
                             </a>
 
@@ -134,78 +204,39 @@
                             Contact
                         </a>
                     </div>
-                    <div class="d-flex m-3 me-0 align-items-center gap-2">
-                        <!-- Wishlist Icon -->
-                        <a href="{% url 'wishlist' %}" id="nav-wishlist-link" class="position-relative nav-action-pill me-1 my-auto text-decoration-none" title="Wishlist">
-                            <i id="nav-wishlist-icon"
-                               class="{% if wishlist_count > 0 %}fas text-danger{% else %}far text-muted{% endif %} fa-heart fs-5">
-                            </i>
-                            <span id="nav-wishlist-badge"
-                                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger {% if wishlist_count <= 0 %}d-none{% endif %}">
-                                {{ wishlist_count }}
-                            </span>
-                        </a>
-                        <!-- Cart Basket Icon -->
-                        <a href="{% url 'cart' %}" id="nav-cart-link" class="position-relative nav-action-pill me-1 my-auto text-decoration-none" title="Shopping Basket">
-                            <i class="fa fa-shopping-bag fs-5 text-primary"></i>
-                            <span id="nav-cart-badge"
-                                  class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-secondary text-dark {% if cart_count <= 0 %}d-none{% endif %}">
-                                {{ cart_count }}
-                            </span>
+
+                    <!-- Mobile-only quick actions (Wishlist + Account inside open drawer) -->
+                    <div class="mobile-nav-actions d-xl-none">
+                        <a href="{% url 'wishlist' %}" class="nav-action-pill text-decoration-none">
+                            <i class="{% if wishlist_count > 0 %}fas text-danger{% else %}far text-muted{% endif %} fa-heart wishlist-mirror-icon"></i>
+                            <span>Wishlist</span>
+                            <span class="badge rounded-pill bg-danger wishlist-mirror-badge {% if wishlist_count <= 0 %}d-none{% endif %}">{{ wishlist_count }}</span>
                         </a>
                         {% if request.session.user_id %}
-
-                        <div class="nav-item dropdown my-auto">
-                            <a class="nav-link dropdown-toggle p-0 nav-action-pill" href="#" id="userDropdown" role="button"
-                                data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="fas fa-user fs-5 text-primary"></i>
-                            </a>
-                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
-                                <li>
-                                    <a class="dropdown-item" href="{% url 'profile' %}">
-                                        <i class="bi bi-person me-1"></i> Profile &amp; Orders
-                                    </a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item text-success fw-semibold" href="{% url 'profile' %}#wallet">
-                                        <i class="fas fa-wallet me-1"></i> Wallet: ₹{{ wallet_balance|floatformat:2 }}
-                                    </a>
-                                </li>
-                                <li>
-                                    <hr class="dropdown-divider">
-                                </li>
-                                <li>
-                                    <form method="post" action="{% url 'logout' %}" class="m-0">
-                                        {% csrf_token %}
-                                        <button type="submit" class="dropdown-item text-danger">
-                                            <i class="bi bi-box-arrow-right me-1"></i> Logout
-                                        </button>
-                                    </form>
-                                </li>
-                            </ul>
-                        </div>
-
+                        <a href="{% url 'profile' %}" class="nav-action-pill text-decoration-none">
+                            <i class="fas fa-user text-primary"></i>
+                            <span>Profile &amp; Orders</span>
+                        </a>
+                        <a href="{% url 'profile' %}#wallet" class="nav-action-pill text-decoration-none text-success">
+                            <i class="fas fa-wallet"></i>
+                            <span>₹{{ wallet_balance|floatformat:2 }}</span>
+                        </a>
+                        <form method="post" action="{% url 'logout' %}" class="m-0">
+                            {% csrf_token %}
+                            <button type="submit" class="nav-action-pill border text-danger">
+                                <i class="bi bi-box-arrow-right"></i>
+                                <span>Logout</span>
+                            </button>
+                        </form>
                         {% else %}
-
-                        <div class="nav-item dropdown my-auto">
-                            <a class="nav-link dropdown-toggle p-0 nav-action-pill" href="#" id="guestDropdown" role="button"
-                                data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="fas fa-user fs-5 text-primary"></i>
-                            </a>
-                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="guestDropdown">
-                                <li>
-                                    <a class="dropdown-item" href="{% url 'login' %}">
-                                        Login
-                                    </a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item" href="{% url 'register' %}">
-                                        Signup
-                                    </a>
-                                </li>
-                            </ul>
-                        </div>
-
+                        <a href="{% url 'login' %}" class="nav-action-pill text-decoration-none">
+                            <i class="fas fa-sign-in-alt text-primary"></i>
+                            <span>Login</span>
+                        </a>
+                        <a href="{% url 'register' %}" class="nav-action-pill text-decoration-none">
+                            <i class="fas fa-user-plus text-success"></i>
+                            <span>Signup</span>
+                        </a>
                         {% endif %}
                     </div>
                 </div>
@@ -792,7 +823,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/owl.carousel.min.js"></script>
 
     <!-- Template Javascript -->
-    <script src="{% static 'js/main.js' %}?v=20261216e"></script>
+    <script src="{% static 'js/main.js' %}?v=20261226a"></script>
 
     <!-- Toast notification container -->
     <div id="fruitables-toast"
@@ -893,6 +924,34 @@
             }
         }
 
+        function getLocalCartTotal() {
+            var total = 0;
+            var map = window.FRUITABLES_CART_MAP || {};
+            Object.keys(map).forEach(function (k) {
+                var e = map[k];
+                if (e && e.quantity > 0) total += parseInt(e.quantity, 10) || 0;
+            });
+            return total;
+        }
+
+        window.IS_USER_LOGGED_IN = {% if request.session.user_id %}true{% else %}false{% endif %};
+        window._fruitablesCartQueues = window._fruitablesCartQueues || {};
+        window._fruitablesCartPending = window._fruitablesCartPending || {};
+
+        window.enqueueCartOp = function (key, taskFn) {
+            window._fruitablesCartPending[key] = (window._fruitablesCartPending[key] || 0) + 1;
+            var prev = window._fruitablesCartQueues[key] || Promise.resolve();
+            var next = prev.then(taskFn, taskFn).finally(function () {
+                window._fruitablesCartPending[key] = Math.max(0, (window._fruitablesCartPending[key] || 1) - 1);
+            });
+            window._fruitablesCartQueues[key] = next;
+            return next;
+        };
+
+        window.hasPendingCartOp = function (key) {
+            return (window._fruitablesCartPending[key] || 0) > 0;
+        };
+
         function updateNavbarWishlistCount(count) {
             var icon = document.getElementById("nav-wishlist-icon");
             var badge = document.getElementById("nav-wishlist-badge");
@@ -907,13 +966,91 @@
             }
             if (badge) {
                 badge.textContent = count;
-                if (count > 0) {
-                    badge.classList.remove("d-none");
-                } else {
-                    badge.classList.add("d-none");
-                }
+                badge.classList.toggle("d-none", !(count > 0));
             }
+            document.querySelectorAll(".wishlist-mirror-icon").forEach(function (mi) {
+                if (count > 0) {
+                    mi.classList.remove("far", "text-muted");
+                    mi.classList.add("fas", "text-danger");
+                } else {
+                    mi.classList.remove("fas", "text-danger");
+                    mi.classList.add("far", "text-muted");
+                }
+            });
+            document.querySelectorAll(".wishlist-mirror-badge").forEach(function (mb) {
+                mb.textContent = count;
+                mb.classList.toggle("d-none", !(count > 0));
+            });
         }
+
+        // Instant top progress bar + mobile drawer auto-close + hover/touch prefetch
+        (function initInstantNav() {
+            var bar = document.getElementById("fr-nav-progress");
+            var prefetched = {};
+            function startProgress() {
+                if (!bar) return;
+                bar.classList.add("is-active");
+                bar.style.width = "38%";
+                clearTimeout(window._frNavTimer);
+                window._frNavTimer = setTimeout(function () {
+                    bar.style.width = "76%";
+                }, 140);
+            }
+            window.addEventListener("pageshow", function () {
+                if (!bar) return;
+                clearTimeout(window._frNavTimer);
+                bar.style.width = "100%";
+                setTimeout(function () {
+                    bar.classList.remove("is-active");
+                    bar.style.width = "0";
+                }, 120);
+            });
+            function maybePrefetch(anchor) {
+                if (!anchor) return;
+                var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                if (conn && conn.saveData) return;
+                var href = anchor.getAttribute("href");
+                if (!href || href.charAt(0) === "#" || href.indexOf("javascript:") === 0) return;
+                if (/logout|remove|delete|cancel|update|add_to_|download-pdf|place-order/i.test(href)) return;
+                try {
+                    var u = new URL(href, window.location.origin);
+                    if (u.origin !== window.location.origin) return;
+                    if (prefetched[u.href] || u.href === window.location.href) return;
+                    prefetched[u.href] = true;
+                    var link = document.createElement("link");
+                    link.rel = "prefetch";
+                    link.href = u.href;
+                    document.head.appendChild(link);
+                } catch (_) {}
+            }
+            document.addEventListener("pointerenter", function (e) {
+                var a = e.target && e.target.closest ? e.target.closest("nav a[href]") : null;
+                if (a) maybePrefetch(a);
+            }, { passive: true, capture: true });
+            document.addEventListener("touchstart", function (e) {
+                var a = e.target && e.target.closest ? e.target.closest("nav a[href]") : null;
+                if (a) maybePrefetch(a);
+            }, { passive: true });
+            document.addEventListener("click", function (e) {
+                var a = e.target.closest("a[href]");
+                if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                if (a.hasAttribute("data-bs-toggle") || a.target === "_blank") return;
+                if (a.classList.contains("shop-ajax-link") || a.classList.contains("home-ajax-cat") || a.classList.contains("cart-qty-ajax") || a.classList.contains("cart-remove-ajax") || a.classList.contains("cart-remove-coupon-ajax") || a.classList.contains("chk-qty-ajax") || a.classList.contains("chk-remove-ajax") || a.classList.contains("remove-wishlist-ajax")) return;
+                var href = a.getAttribute("href") || "";
+                if (!href || href.charAt(0) === "#" || href.indexOf("javascript:") === 0 || href.indexOf("mailto:") === 0 || href.indexOf("tel:") === 0) return;
+                if (/download-pdf/i.test(href)) return;
+                try {
+                    var u = new URL(href, window.location.origin);
+                    if (u.origin !== window.location.origin) return;
+                } catch (_) { return; }
+                startProgress();
+                var collapseEl = document.getElementById("navbarCollapse");
+                if (collapseEl && collapseEl.classList.contains("show") && window.bootstrap && window.bootstrap.Collapse) {
+                    var inst = window.bootstrap.Collapse.getInstance(collapseEl);
+                    if (inst) inst.hide();
+                }
+            });
+        })();
 
         document.addEventListener("DOMContentLoaded", function() {
             window.syncCartSteppers();
@@ -948,143 +1085,209 @@
                 window.syncCartSteppers();
             });
 
-            // ADD TO CART (delegated so owl-carousel cloned items also work)
+            // INSTANT 0ms OPTIMISTIC ADD TO CART (queued per product+variant so rapid taps never race!)
             document.addEventListener("click", function(e) {
                 var btn = e.target.closest(".add-to-cart-btn");
                 if (!btn) return;
                 e.preventDefault();
-                if (btn.dataset.inFlight === "1") return;
-                var productId = btn.dataset.productId;
+                if (!window.IS_USER_LOGGED_IN) {
+                    window.location.href = "/login";
+                    return;
+                }
+                var productId = String(btn.dataset.productId || "");
+                if (!productId) return;
                 var slot = btn.closest(".cart-action-slot");
+                var vLbl = ((slot && slot.dataset.activeVariant) || btn.dataset.variantLabel || "").trim();
+                var key = productId + "__" + vLbl.toLowerCase();
                 var payload = { product_id: productId };
                 if (btn.dataset.variantId) payload.variant_id = btn.dataset.variantId;
-                var vLbl = (slot && slot.dataset.activeVariant) || btn.dataset.variantLabel;
                 if (vLbl) payload.variant_label = vLbl;
 
-                btn.dataset.inFlight = "1";
+                // Snapshot for rollback on error
+                var prevMap = JSON.parse(JSON.stringify(window.FRUITABLES_CART_MAP || {}));
+                var prevBadge = parseInt((document.getElementById("nav-cart-badge") || {}).textContent || "0", 10) || 0;
+
+                // 0ms immediate UI update!
+                var curEntry = window.FRUITABLES_CART_MAP[key];
+                var nextQty = (curEntry ? curEntry.quantity : 0) + 1;
+                window.FRUITABLES_CART_MAP[key] = {
+                    item_id: curEntry ? curEntry.item_id : null,
+                    product_id: parseInt(productId, 10),
+                    variant_label: vLbl,
+                    quantity: nextQty
+                };
+                updateNavbarCartCount(getLocalCartTotal());
+                window.syncCartSteppers();
+                showToast("Added " + (vLbl ? "(" + vLbl + ") " : "") + "to cart!");
+                document.dispatchEvent(new CustomEvent("fruitables:cart-added", { detail: { button: btn, data: { product_id: productId, variant_label: vLbl, optimistic: true } } }));
+
                 if (typeof window.triggerCartMotionPause === "function") {
-                    window.triggerCartMotionPause(7000);
+                    window.triggerCartMotionPause(4500);
                 }
                 var inVegCarousel = Boolean(btn.closest(".vegetable-carousel"));
                 if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
                     window.setVegCarouselBusy(true);
                 }
-                fetch("/add_to_cart/", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "X-CSRFToken": getCookie("csrftoken")
-                    },
-                    body: JSON.stringify(payload)
-                })
-                .then(res => res.json())
-                .then(data => {
-                    if (data.status === "login_required") {
-                        window.location.href = "/login";
-                    } else if (data.status === "out_of_stock") {
-                        showToast(data.message || "Out of stock!", true);
-                    } else if (data.status === "added") {
-                        updateNavbarCartCount(data.cart_count);
-                        showToast("Added " + (data.variant_label ? "(" + data.variant_label + ") " : "") + "to cart!");
-                        document.dispatchEvent(new CustomEvent("fruitables:cart-added", { detail: { button: btn, data: data } }));
-                        if (data.cart_map) {
-                            window.FRUITABLES_CART_MAP = data.cart_map;
+
+                window.enqueueCartOp(key, function () {
+                    return fetch("/add_to_cart/", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken": getCookie("csrftoken")
+                        },
+                        body: JSON.stringify(payload)
+                    })
+                    .then(function (res) {
+                        return res.json().then(function (d) { return { status: res.status, data: d }; });
+                    })
+                    .then(function (result) {
+                        var data = result.data || {};
+                        if (result.status === 401 || data.status === "login_required") {
+                            window.location.href = "/login";
+                            return;
                         }
-                        window.syncCartSteppers();
-                        if (btn.dataset.reloadOnAdd === "1") {
-                            window.location.reload();
+                        if (data.status === "out_of_stock" || data.status === "error") {
+                            window.FRUITABLES_CART_MAP = prevMap;
+                            updateNavbarCartCount(prevBadge);
+                            window.syncCartSteppers();
+                            showToast(data.message || "Out of stock!", true);
+                            return;
                         }
-                    }
-                })
-                .finally(function () {
-                    delete btn.dataset.inFlight;
-                    if (typeof window.triggerCartMotionPause === "function") {
-                        window.triggerCartMotionPause(7000);
-                    }
-                    if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
-                        window.setVegCarouselBusy(false);
-                    }
+                        if (data.status === "added") {
+                            // Always capture real item_id immediately so subsequent queued +/- have it
+                            if (window.FRUITABLES_CART_MAP[key] && data.item_id) {
+                                window.FRUITABLES_CART_MAP[key].item_id = data.item_id;
+                            }
+                            if ((window._fruitablesCartPending[key] || 0) <= 1) {
+                                if (data.cart_map) window.FRUITABLES_CART_MAP = data.cart_map;
+                                if (typeof data.cart_count === "number") updateNavbarCartCount(data.cart_count);
+                                window.syncCartSteppers();
+                            }
+                            if (btn.dataset.reloadOnAdd === "1") {
+                                window.location.reload();
+                            }
+                        }
+                    })
+                    .catch(function () {
+                        if ((window._fruitablesCartPending[key] || 0) <= 1) {
+                            window.FRUITABLES_CART_MAP = prevMap;
+                            updateNavbarCartCount(prevBadge);
+                            window.syncCartSteppers();
+                            showToast("Network error — could not add item.", true);
+                        }
+                    })
+                    .finally(function () {
+                        if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
+                            window.setVegCarouselBusy(false);
+                        }
+                    });
                 });
             });
 
-            // INLINE + / - CART QUANTITY STEPPER (delegated across cards, carousels, detail, wishlist)
+            // INSTANT 0ms OPTIMISTIC + / - CART QUANTITY STEPPER (rapid taps queued cleanly!)
             document.addEventListener("click", function(e) {
                 var stepBtn = e.target.closest(".stepper-plus, .stepper-minus");
                 if (!stepBtn) return;
                 e.preventDefault();
+                if (!window.IS_USER_LOGGED_IN) {
+                    window.location.href = "/login";
+                    return;
+                }
                 var slot = stepBtn.closest(".cart-action-slot, #detail-cart-stepper");
-                if (!slot || slot.dataset.inFlight === "1") return;
-                var productId = slot.dataset.productId;
+                if (!slot) return;
+                var productId = String(slot.dataset.productId || "");
                 if (!productId) return;
                 var action = stepBtn.classList.contains("stepper-plus") ? "increase" : "decrease";
-                var variantLabel = slot.dataset.activeVariant || slot.dataset.defaultVariant || "";
-                var itemId = slot.dataset.itemId || "";
+                var variantLabel = (slot.dataset.activeVariant || slot.dataset.defaultVariant || "").trim();
+                var key = productId + "__" + variantLabel.toLowerCase();
 
-                slot.dataset.inFlight = "1";
-                stepBtn.disabled = true;
+                var prevMap = JSON.parse(JSON.stringify(window.FRUITABLES_CART_MAP || {}));
+                var prevBadge = getLocalCartTotal();
+                var curEntry = window.FRUITABLES_CART_MAP[key];
+                var curQty = curEntry ? (parseInt(curEntry.quantity, 10) || 0) : 0;
+                var nextQty = action === "increase" ? curQty + 1 : curQty - 1;
+
+                if (action === "increase" && curQty >= 25) {
+                    showToast("Maximum 25 units allowed per order.", true);
+                    return;
+                }
+
+                // 0ms immediate UI update!
+                if (nextQty <= 0) {
+                    delete window.FRUITABLES_CART_MAP[key];
+                } else {
+                    window.FRUITABLES_CART_MAP[key] = {
+                        item_id: (curEntry && curEntry.item_id) || slot.dataset.itemId || null,
+                        product_id: parseInt(productId, 10),
+                        variant_label: variantLabel,
+                        quantity: nextQty
+                    };
+                }
+                updateNavbarCartCount(getLocalCartTotal());
+                window.syncCartSteppers();
+
                 if (typeof window.triggerCartMotionPause === "function") {
-                    window.triggerCartMotionPause(7000);
+                    window.triggerCartMotionPause(4500);
                 }
                 var inVegCarousel = Boolean(slot.closest(".vegetable-carousel"));
                 if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
                     window.setVegCarouselBusy(true);
                 }
 
-                var fd = new FormData();
-                if (itemId) fd.append("item_id", itemId);
-                if (variantLabel) fd.append("variant", variantLabel);
+                window.enqueueCartOp(key, function () {
+                    var latestEntry = window.FRUITABLES_CART_MAP[key];
+                    var resolvedItemId = (latestEntry && latestEntry.item_id) || slot.dataset.itemId || "";
+                    var fd = new FormData();
+                    if (resolvedItemId) fd.append("item_id", resolvedItemId);
+                    if (variantLabel) fd.append("variant", variantLabel);
 
-                fetch("/cart/update/" + productId + "/" + action + "/", {
-                    method: "POST",
-                    headers: {
-                        "X-Requested-With": "XMLHttpRequest",
-                        "X-CSRFToken": getCookie("csrftoken")
-                    },
-                    body: fd
-                })
-                .then(function(res) {
-                    if (res.status === 401) {
-                        window.location.href = "/login";
-                        return null;
-                    }
-                    return res.json();
-                })
-                .then(function(data) {
-                    if (!data) return;
-                    if (data.status === "login_required") {
-                        window.location.href = "/login";
-                        return;
-                    }
-                    if (typeof data.cart_count === "number") {
-                        updateNavbarCartCount(data.cart_count);
-                    }
-                    if (data.cart_map) {
-                        window.FRUITABLES_CART_MAP = data.cart_map;
-                    }
-                    if (data.status === "warning") {
-                        showToast(data.message || "Maximum quantity reached.", true);
-                    } else if (data.item_removed) {
-                        showToast("Removed from cart");
-                    } else if (action === "increase") {
-                        showToast("Quantity updated: " + data.item_qty);
-                    } else {
-                        showToast("Quantity updated: " + data.item_qty);
-                    }
-                    window.syncCartSteppers();
-                    document.dispatchEvent(new CustomEvent("fruitables:stepper-updated", { detail: { slot: slot, data: data } }));
-                })
-                .catch(function() {
-                    showToast("Unable to update cart right now.", true);
-                })
-                .finally(function() {
-                    delete slot.dataset.inFlight;
-                    stepBtn.disabled = false;
-                    if (typeof window.triggerCartMotionPause === "function") {
-                        window.triggerCartMotionPause(7000);
-                    }
-                    if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
-                        window.setVegCarouselBusy(false);
-                    }
+                    return fetch("/cart/update/" + productId + "/" + action + "/", {
+                        method: "POST",
+                        headers: {
+                            "X-Requested-With": "XMLHttpRequest",
+                            "X-CSRFToken": getCookie("csrftoken")
+                        },
+                        body: fd
+                    })
+                    .then(function(res) {
+                        if (res.status === 401) {
+                            window.location.href = "/login";
+                            return null;
+                        }
+                        return res.json();
+                    })
+                    .then(function(data) {
+                        if (!data) return;
+                        if (data.status === "login_required") {
+                            window.location.href = "/login";
+                            return;
+                        }
+                        if (data.status === "warning") {
+                            if (data.cart_map) window.FRUITABLES_CART_MAP = data.cart_map;
+                            if (typeof data.cart_count === "number") updateNavbarCartCount(data.cart_count);
+                            window.syncCartSteppers();
+                            showToast(data.message || "Maximum quantity reached.", true);
+                        } else if ((window._fruitablesCartPending[key] || 0) <= 1) {
+                            if (data.cart_map) window.FRUITABLES_CART_MAP = data.cart_map;
+                            if (typeof data.cart_count === "number") updateNavbarCartCount(data.cart_count);
+                            window.syncCartSteppers();
+                        }
+                        document.dispatchEvent(new CustomEvent("fruitables:stepper-updated", { detail: { slot: slot, data: data } }));
+                    })
+                    .catch(function() {
+                        if ((window._fruitablesCartPending[key] || 0) <= 1) {
+                            window.FRUITABLES_CART_MAP = prevMap;
+                            updateNavbarCartCount(prevBadge);
+                            window.syncCartSteppers();
+                            showToast("Unable to update cart right now.", true);
+                        }
+                    })
+                    .finally(function() {
+                        if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
+                            window.setVegCarouselBusy(false);
+                        }
+                    });
                 });
             });
 
@@ -1124,12 +1327,37 @@
                 }
             });
 
-            // WISHLIST (delegated so owl-carousel cloned items also work)
+            // INSTANT 0ms OPTIMISTIC WISHLIST (delegated so owl-carousel cloned items also work)
             document.addEventListener("click", function(e) {
                 var btn = e.target.closest(".wishlist-btn");
                 if (!btn) return;
                 e.preventDefault();
+                if (!window.IS_USER_LOGGED_IN) {
+                    window.location.href = "/login";
+                    return;
+                }
                 var productId = btn.dataset.productId;
+                var wasAdded = btn.classList.contains("text-danger");
+                var nowAdded = !wasAdded;
+                var prevBadge = parseInt((document.getElementById("nav-wishlist-badge") || {}).textContent || "0", 10) || 0;
+
+                function paintWishlist(added) {
+                    document.querySelectorAll('.wishlist-btn[data-product-id="' + productId + '"]').forEach(function(el) {
+                        var icon = el.querySelector("i");
+                        el.classList.toggle("text-danger", added);
+                        el.classList.toggle("text-muted", !added);
+                        if (icon) {
+                            icon.classList.toggle("fas", added);
+                            icon.classList.toggle("far", !added);
+                        }
+                    });
+                }
+
+                // 0ms immediate toggle!
+                paintWishlist(nowAdded);
+                updateNavbarWishlistCount(Math.max(0, prevBadge + (nowAdded ? 1 : -1)));
+                showToast(nowAdded ? "Added to wishlist!" : "Removed from wishlist");
+
                 fetch("/add_to_wishlist/", {
                     method: "POST",
                     headers: {
@@ -1138,38 +1366,29 @@
                     },
                     body: JSON.stringify({ product_id: productId })
                 })
-                .then(res => res.json())
-                .then(data => {
-                    if (data.status === "login_required") {
+                .then(function(res) {
+                    return res.json().then(function(d) { return { status: res.status, data: d }; });
+                })
+                .then(function(result) {
+                    var data = result.data || {};
+                    if (result.status === 401 || data.status === "login_required") {
                         window.location.href = "/login";
                         return;
                     }
-                    document.querySelectorAll('.wishlist-btn[data-product-id="' + productId + '"]').forEach(function(el) {
-                        var icon = el.querySelector("i");
-                        if (data.status === "added") {
-                            el.classList.add("text-danger");
-                            el.classList.remove("text-muted");
-                            if (icon) {
-                                icon.classList.remove("far");
-                                icon.classList.add("fas");
-                            }
-                        } else if (data.status === "removed") {
-                            el.classList.remove("text-danger");
-                            el.classList.add("text-muted");
-                            if (icon) {
-                                icon.classList.remove("fas");
-                                icon.classList.add("far");
-                            }
+                    if (data.status === "added" || data.status === "removed") {
+                        paintWishlist(data.status === "added");
+                        if (typeof data.wishlist_count === "number") {
+                            updateNavbarWishlistCount(data.wishlist_count);
                         }
-                    });
-                    if (typeof data.wishlist_count === "number") {
-                        updateNavbarWishlistCount(data.wishlist_count);
+                    } else {
+                        paintWishlist(wasAdded);
+                        updateNavbarWishlistCount(prevBadge);
                     }
-                    if (data.status === "added") {
-                        showToast("Added to wishlist!");
-                    } else if (data.status === "removed") {
-                        showToast("Removed from wishlist");
-                    }
+                })
+                .catch(function() {
+                    paintWishlist(wasAdded);
+                    updateNavbarWishlistCount(prevBadge);
+                    showToast("Unable to update wishlist right now.", true);
                 });
             });
         });

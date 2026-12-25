@@ -11,22 +11,33 @@
     };
     spinner(0);
 
-    // Fixed Navbar
-    $(window).scroll(function () {
-        if ($(window).width() < 992) {
-            if ($(this).scrollTop() > 55) {
-                $('.fixed-top').addClass('shadow');
-            } else {
-                $('.fixed-top').removeClass('shadow');
-            }
+    // Fixed Navbar (rAF-throttled passive scroll listener for silky mobile performance)
+    var _navScrollTicking = false;
+    var _fixedTopEl = document.querySelector('.fixed-top');
+    function _updateNavbarOnScroll() {
+        _navScrollTicking = false;
+        if (!_fixedTopEl) return;
+        var scY = window.scrollY || window.pageYOffset || 0;
+        if (window.innerWidth < 992) {
+            _fixedTopEl.classList.toggle('shadow', scY > 40);
+            _fixedTopEl.style.top = '';
         } else {
-            if ($(this).scrollTop() > 55) {
-                $('.fixed-top').addClass('shadow').css('top', -48);
+            if (scY > 55) {
+                _fixedTopEl.classList.add('shadow');
+                _fixedTopEl.style.top = '-48px';
             } else {
-                $('.fixed-top').removeClass('shadow').css('top', 0);
+                _fixedTopEl.classList.remove('shadow');
+                _fixedTopEl.style.top = '0px';
             }
         }
-    });
+    }
+    window.addEventListener('scroll', function () {
+        if (!_navScrollTicking) {
+            _navScrollTicking = true;
+            window.requestAnimationFrame(_updateNavbarOnScroll);
+        }
+    }, { passive: true });
+    window.addEventListener('resize', _updateNavbarOnScroll, { passive: true });
 
     // Site-wide Day / Night Theme Switcher (persists cleanly in localStorage)
     function applySiteTheme(theme) {
@@ -365,28 +376,31 @@
     });
 
     // =========================================================================
-    // 3D Card Pointer Parallax Tilt (works across AJAX & Carousel clones)
+    // 3D Card Pointer Parallax Tilt (desktop fine-pointer devices only)
     // =========================================================================
-    document.addEventListener("mousemove", function (e) {
-        if (document.body.classList.contains("fruitables-motion-paused")) return;
-        var card = e.target.closest(".product-card-box");
-        if (!card) return;
-        var rect = card.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        var nx = ((e.clientX - rect.left) / rect.width) - 0.5;
-        var ny = ((e.clientY - rect.top) / rect.height) - 0.5;
-        card.style.setProperty("--rx", (-ny * 9).toFixed(2) + "deg");
-        card.style.setProperty("--ry", (nx * 10).toFixed(2) + "deg");
-    });
+    var _isFinePointer = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    if (_isFinePointer) {
+        document.addEventListener("mousemove", function (e) {
+            if (document.body.classList.contains("fruitables-motion-paused")) return;
+            var card = e.target.closest(".product-card-box");
+            if (!card) return;
+            var rect = card.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            var nx = ((e.clientX - rect.left) / rect.width) - 0.5;
+            var ny = ((e.clientY - rect.top) / rect.height) - 0.5;
+            card.style.setProperty("--rx", (-ny * 9).toFixed(2) + "deg");
+            card.style.setProperty("--ry", (nx * 10).toFixed(2) + "deg");
+        }, { passive: true });
 
-    document.addEventListener("mouseout", function (e) {
-        var card = e.target.closest(".product-card-box");
-        if (!card) return;
-        if (!e.relatedTarget || !card.contains(e.relatedTarget)) {
-            card.style.removeProperty("--rx");
-            card.style.removeProperty("--ry");
-        }
-    });
+        document.addEventListener("mouseout", function (e) {
+            var card = e.target.closest(".product-card-box");
+            if (!card) return;
+            if (!e.relatedTarget || !card.contains(e.relatedTarget)) {
+                card.style.removeProperty("--rx");
+                card.style.removeProperty("--ry");
+            }
+        }, { passive: true });
+    }
 
     // =========================================================================
     // 3D Spin & Drop-into-Basket Animation when adding items to cart
@@ -425,6 +439,14 @@
         var cartLink = document.getElementById("nav-cart-link");
         if (!cartLink || !triggerEl) return;
 
+        // Instant crisp catch bounce on mobile/touch (zero GPU jank!)
+        if (!_isFinePointer || window.innerWidth < 768) {
+            cartLink.classList.remove("basket-catch-pop");
+            void cartLink.offsetWidth;
+            cartLink.classList.add("basket-catch-pop");
+            return;
+        }
+
         var sourceBox = triggerEl.closest(".product-card-box, .bestseller-card, tr, .detail-product-hero") || triggerEl.parentElement;
         var sourceImg = sourceBox ? sourceBox.querySelector("img") : null;
         if (!sourceImg && document.querySelector(".detail-image-stage img")) {
@@ -439,7 +461,7 @@
         var startY = startRect.top + startRect.height / 2;
         var endX = endRect.left + endRect.width / 2;
         var endY = endRect.top + endRect.height / 2;
-        var size = 66;
+        var size = 64;
 
         var flyEl;
         if (sourceImg && sourceImg.src) {
@@ -453,31 +475,31 @@
         flyEl.className = "fruit-fly-clone";
         flyEl.style.width = size + "px";
         flyEl.style.height = size + "px";
-        flyEl.style.left = (startX - size / 2) + "px";
-        flyEl.style.top = (startY - size / 2) + "px";
+        flyEl.style.left = "0px";
+        flyEl.style.top = "0px";
+        flyEl.style.willChange = "transform, opacity";
         document.body.appendChild(flyEl);
 
-        // Control point lifts upward before dropping into the basket
+        // GPU-composited translate3d Bezier arc (zero layout reflow!)
         var ctrlX = (startX + endX) / 2;
-        var ctrlY = Math.min(startY, endY) - 110;
-        var duration = 640;
+        var ctrlY = Math.min(startY, endY) - 100;
+        var duration = 460;
         var startTs = null;
 
         function step(ts) {
             if (!startTs) startTs = ts;
             var t = Math.min(1, (ts - startTs) / duration);
-            // Smooth easeInOutCubic
             var e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
             var inv = 1 - e;
             var x = inv * inv * startX + 2 * inv * e * ctrlX + e * e * endX;
             var y = inv * inv * startY + 2 * inv * e * ctrlY + e * e * endY;
-            var scale = 1.12 - 0.84 * e;
+            var scale = 1.08 - 0.80 * e;
             var rotZ = e * 360;
-            var rotY = e * 540;
+            var rotY = e * 360;
 
-            flyEl.style.left = (x - size / 2) + "px";
-            flyEl.style.top = (y - size / 2) + "px";
-            flyEl.style.transform = "perspective(600px) rotateY(" + rotY + "deg) rotate(" + rotZ + "deg) scale(" + scale + ")";
+            flyEl.style.transform =
+                "translate3d(" + (x - size / 2).toFixed(1) + "px," + (y - size / 2).toFixed(1) + "px,0) " +
+                "perspective(600px) rotateY(" + rotY.toFixed(1) + "deg) rotate(" + rotZ.toFixed(1) + "deg) scale(" + scale.toFixed(3) + ")";
             flyEl.style.opacity = t > 0.85 ? String(1 - (t - 0.85) / 0.15) : "1";
 
             if (t < 1) {

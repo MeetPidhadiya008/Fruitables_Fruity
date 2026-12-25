@@ -34,10 +34,10 @@
 
         <form action="{% url 'place_order' %}" method="POST" id="checkout-form">
             {% csrf_token %}
-            <div class="row g-5">
+            <div class="row g-3 g-lg-5">
                 <!-- Left: Billing Details + Delivery Slot + Tip & Instructions -->
                 <div class="col-md-12 col-lg-6 col-xl-7">
-                    <div class="bg-white rounded-4 p-4 p-md-5 shadow-sm border mb-4">
+                    <div class="bg-white rounded-4 p-3 p-md-5 shadow-sm border mb-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <h4 class="mb-0 text-primary fw-bold">
                                 <i class="fas fa-shipping-fast me-2"></i>Shipping &amp; Contact Information
@@ -48,69 +48,58 @@
                             </button>
                         </div>
 
-                        <!-- Zomato / Swiggy Style Saved & Suggested Delivery Locations -->
+                        <!-- Per-User Saved Delivery Addresses (empty-first, max 4 per user) -->
                         <div class="mb-4 pb-3 border-bottom" id="checkout-location-picker">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                                 <span class="small fw-bold text-uppercase text-muted">
-                                    <i class="fas fa-map-marker-alt text-danger me-1"></i> Select Delivery Address (Auto-Fill)
+                                    <i class="fas fa-map-marker-alt text-danger me-1"></i> Saved Delivery Addresses
                                 </span>
-                                <span class="badge bg-light text-success border rounded-pill px-2 py-1 small">
-                                    <i class="fas fa-bolt me-1"></i> Instant Autoset
+                                <span id="saved-addr-count-badge" class="badge bg-light text-dark border rounded-pill px-2 py-1 small">
+                                    {{ saved_addresses|length }} / {{ max_saved_addresses }} Saved
                                 </span>
                             </div>
-                            <div class="row g-2" id="location-preset-grid">
-                                <div class="col-6 col-md-4">
-                                    <button type="button" class="location-preset-card active" data-loc-key="suggested">
-                                        <div class="d-flex justify-content-between align-items-center mb-1">
-                                            <span class="fw-bold small"><i class="fas fa-location-arrow text-primary me-1"></i> Suggested</span>
-                                            <span class="badge bg-primary rounded-pill" style="font-size: 0.62rem;">Default</span>
+                            <div class="row g-2" id="saved-addresses-grid">
+                                {% for addr in saved_addresses %}
+                                <div class="col-12 col-sm-6" data-saved-addr-col="{{ addr.id }}">
+                                    <div class="saved-addr-card h-100" data-addr-id="{{ addr.id }}">
+                                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                            <button type="button" class="btn btn-link p-0 text-start text-decoration-none saved-addr-use-btn flex-grow-1 min-w-0" data-addr-id="{{ addr.id }}">
+                                                <span class="fw-bold small d-inline-flex align-items-center gap-1">
+                                                    {% if addr.label == "Home" %}
+                                                        <i class="fas fa-home text-success"></i>
+                                                    {% elif addr.label == "Office" %}
+                                                        <i class="fas fa-building text-info"></i>
+                                                    {% else %}
+                                                        <i class="fas fa-map-pin text-warning"></i>
+                                                    {% endif %}
+                                                    <span>{{ addr.label }}</span>
+                                                </span>
+                                            </button>
+                                            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle saved-addr-action-btn saved-addr-edit-btn" data-addr-id="{{ addr.id }}" title="Edit {{ addr.label }} address" aria-label="Edit {{ addr.label }} address">
+                                                    <i class="fas fa-pen"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger rounded-circle saved-addr-action-btn saved-addr-delete-btn" data-addr-id="{{ addr.id }}" title="Delete {{ addr.label }} address" aria-label="Delete {{ addr.label }} address">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </div>
                                         </div>
-                                        <div class="loc-sub" data-loc-preview="suggested">{{ suggested_address.address }}, {{ suggested_address.city }}</div>
-                                    </button>
+                                        <button type="button" class="btn btn-link p-0 text-start text-decoration-none w-100 saved-addr-use-btn" data-addr-id="{{ addr.id }}">
+                                            <div class="loc-sub">{{ addr.address }}{% if addr.company %}, {{ addr.company }}{% endif %}</div>
+                                            <div class="loc-meta">{{ addr.city }} - {{ addr.zipcode }}{% if addr.mobile %} &bull; {{ addr.mobile }}{% endif %}</div>
+                                        </button>
+                                    </div>
                                 </div>
-                                <div class="col-6 col-md-4">
-                                    <button type="button" class="location-preset-card" data-loc-key="home">
-                                        <div class="d-flex justify-content-between align-items-center mb-1">
-                                            <span class="fw-bold small"><i class="fas fa-home text-success me-1"></i> Home</span>
-                                        </div>
-                                        <div class="loc-sub" data-loc-preview="home">B-204, Green Valley Residency, Satellite Road</div>
-                                    </button>
+                                {% empty %}
+                                <div class="col-12" id="saved-addr-empty-state">
+                                    <div class="saved-addr-empty rounded-3 px-3 py-2 small text-muted">
+                                        <i class="fas fa-info-circle text-primary me-1"></i>
+                                        No saved addresses yet. Fill in your delivery address below, choose <strong>Home</strong>, <strong>Office</strong>, or <strong>Other</strong>, and save up to <strong>{{ max_saved_addresses }}</strong> addresses.
+                                    </div>
                                 </div>
-                                <div class="col-6 col-md-4">
-                                    <button type="button" class="location-preset-card" data-loc-key="office">
-                                        <div class="d-flex justify-content-between align-items-center mb-1">
-                                            <span class="fw-bold small"><i class="fas fa-building text-info me-1"></i> Office</span>
-                                        </div>
-                                        <div class="loc-sub" data-loc-preview="office">402, Pinnacle Business Park, Prahlad Nagar</div>
-                                    </button>
-                                </div>
-                                <div class="col-6 col-md-6">
-                                    <button type="button" class="location-preset-card" data-loc-key="work">
-                                        <div class="d-flex justify-content-between align-items-center mb-1">
-                                            <span class="fw-bold small"><i class="fas fa-briefcase text-warning me-1"></i> Work</span>
-                                        </div>
-                                        <div class="loc-sub" data-loc-preview="work">305, Titanium City Centre, Anand Nagar Road</div>
-                                    </button>
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <button type="button" class="location-preset-card" data-loc-key="other">
-                                        <div class="d-flex justify-content-between align-items-center mb-1">
-                                            <span class="fw-bold small"><i class="fas fa-map-pin text-danger me-1"></i> Other</span>
-                                        </div>
-                                        <div class="loc-sub" data-loc-preview="other">12, Shivalik Avenue, Bodakdev, S.G Highway</div>
-                                    </button>
-                                </div>
+                                {% endfor %}
                             </div>
-                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 px-3 py-2 rounded-3 bg-light border small">
-                                <div id="selected-location-summary" class="fw-semibold text-dark">
-                                    <i class="fas fa-check-circle text-success me-1"></i>
-                                    Delivering to <strong>Suggested</strong>: {{ suggested_address.address }}, {{ suggested_address.city }} - {{ suggested_address.zipcode }}
-                                </div>
-                                <button type="button" id="save-location-preset-btn"
-                                    class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0" style="font-size: 0.72rem;">
-                                    <i class="fas fa-bookmark me-1"></i> Save Edits to Selected
-                                </button>
-                            </div>
+                            <div id="selected-location-summary" class="mt-2 px-3 py-2 rounded-3 bg-light border small fw-semibold text-dark d-none"></div>
                         </div>
                         <div class="row g-3">
                             <div class="col-md-6">
@@ -162,6 +151,49 @@
                                 <label class="form-label fw-semibold">Order Notes <small class="text-muted">(Optional)</small></label>
                                 <textarea name="order_note" class="form-control" rows="2"
                                     placeholder="Any notes about your order..."></textarea>
+                            </div>
+                            <!-- Save Address Controls (Home / Office / Other, Max 4) -->
+                            <div class="col-12">
+                                <div class="save-address-panel rounded-4 p-3 border bg-light" id="save-address-panel">
+                                    <input type="hidden" name="save_address_label" id="save-address-label-input" value="Home">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                        <span class="small fw-bold text-dark">
+                                            <i class="fas fa-bookmark text-primary me-1"></i>
+                                            <span id="save-addr-panel-title">Save this address for next time</span>
+                                        </span>
+                                        <div class="d-flex flex-wrap gap-1" id="save-addr-label-pills" role="group" aria-label="Address label">
+                                            <button type="button" class="btn btn-sm btn-primary text-white rounded-pill px-3 py-1 save-addr-label-pill active" data-label="Home">
+                                                <i class="fas fa-home me-1"></i>Home
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 save-addr-label-pill" data-label="Office">
+                                                <i class="fas fa-building me-1"></i>Office
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 save-addr-label-pill" data-label="Other">
+                                                <i class="fas fa-map-pin me-1"></i>Other
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <div class="form-check mb-0" id="save-on-order-wrap">
+                                            <input class="form-check-input" type="checkbox" name="save_address_on_order" id="save-address-on-order" value="1">
+                                            <label class="form-check-label small text-muted" for="save-address-on-order">
+                                                Also save when I place this order
+                                            </label>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <button type="button" id="cancel-edit-address-btn" class="btn btn-sm btn-outline-secondary rounded-pill px-3 d-none">
+                                                Cancel Edit
+                                            </button>
+                                            <button type="button" id="save-address-btn" class="btn btn-sm btn-primary text-white rounded-pill px-3 fw-semibold">
+                                                <i class="fas fa-bookmark me-1"></i> Save Address
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div id="save-address-limit-note" class="small text-warning fw-semibold mt-2 {% if saved_addresses|length < max_saved_addresses %}d-none{% endif %}">
+                                        <i class="fas fa-info-circle me-1"></i>
+                                        {{ max_saved_addresses }}/{{ max_saved_addresses }} saved — edit or delete one to save a new address.
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -390,7 +422,7 @@
 <!-- Checkout Page End -->
 
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-{{ suggested_address|json_script:"checkout-suggested-loc" }}
+{{ saved_addresses_json|json_script:"checkout-saved-addresses" }}
 
 <script>
 (function() {
@@ -398,6 +430,55 @@
     var walletBalance = parseFloat("{{ wallet_balance|default:0 }}") || 0;
     var currentTip = 0;
     var isCartEmpty = {% if not cart_items %}true{% else %}false{% endif %};
+    var maxSavedAddresses = parseInt("{{ max_saved_addresses|default:4 }}", 10) || 4;
+    var chkOpQueues = {};
+    var chkPendingCounts = {};
+
+    function enqueueChkOp(key, fn) {
+        chkPendingCounts[key] = (chkPendingCounts[key] || 0) + 1;
+        var prev = chkOpQueues[key] || Promise.resolve();
+        var next = prev.then(fn, fn).finally(function() {
+            chkPendingCounts[key] = Math.max(0, (chkPendingCounts[key] || 1) - 1);
+            if (chkPendingCounts[key] === 0) delete chkOpQueues[key];
+        });
+        chkOpQueues[key] = next;
+        return next;
+    }
+
+    function parseRupee(txt) {
+        var n = parseFloat(String(txt || "").replace(/[^0-9.\-]/g, ""));
+        return isNaN(n) ? 0 : n;
+    }
+
+    function optimisticCheckoutTotals(deltaSubtotal, deltaQty) {
+        var subEl = document.getElementById("summary-subtotal");
+        var shipEl = document.getElementById("summary-shipping");
+        var discAmtEl = document.getElementById("summary-discount");
+        var discRow = document.getElementById("summary-discount-row");
+        var curSub = parseRupee(subEl ? subEl.textContent : "0");
+        var nextSub = Math.max(0, Math.round((curSub + deltaSubtotal) * 100) / 100);
+        var nextShip = (nextSub > 0 && nextSub < 500) ? 50 : 0;
+        var discVal = (discRow && !discRow.classList.contains("d-none") && discAmtEl) ? parseRupee(discAmtEl.textContent) : 0;
+        if (nextSub <= 0) {
+            isCartEmpty = true;
+            discVal = 0;
+        } else {
+            isCartEmpty = false;
+        }
+        baseTotal = Math.max(0, Math.round((nextSub + nextShip - discVal) * 100) / 100);
+        if (subEl) subEl.textContent = "₹" + nextSub;
+        if (shipEl) {
+            shipEl.innerHTML = (nextShip === 0 && nextSub > 0)
+                ? '<span class="text-success fw-bold">FREE</span>'
+                : "₹" + nextShip;
+        }
+        var badgeEl = document.getElementById("nav-cart-badge");
+        if (badgeEl && typeof updateNavbarCartCount === "function") {
+            var curBadge = parseInt(badgeEl.textContent || "0", 10) || 0;
+            updateNavbarCartCount(Math.max(0, curBadge + deltaQty));
+        }
+        recalcSummary();
+    }
 
     function showCheckoutError(msg) {
         var box = document.getElementById("checkout-error-alert");
@@ -532,61 +613,127 @@
             placeBtn.disabled = isCartEmpty || hasStockIssue;
         }
         if (isCartEmpty) {
-            document.getElementById("checkout-items-tbody").innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Your cart is empty. <a href="{% url "shop" %}">Go to Shop</a></td></tr>';
+            document.getElementById("checkout-items-tbody").innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">Your cart is empty. <a href="{% url "shop" %}">Go to Shop</a></td></tr>';
         }
         recalcSummary();
     }
 
-    // AJAX +/- and Remove on Checkout without losing typed billing fields!
+    // 0ms optimistic +/- and Remove on Checkout without losing typed billing fields!
     document.addEventListener("click", function(e) {
         var qtyBtn = e.target.closest(".chk-qty-ajax");
         if (qtyBtn) {
             e.preventDefault();
-            fetch(qtyBtn.getAttribute("href"), {
-                method: "POST",
-                headers: {
-                    "X-Requested-With": "XMLHttpRequest",
-                    "X-CSRFToken": "{{ csrf_token }}"
-                }
-            })
+            var itemId = qtyBtn.dataset.itemId || "";
+            var href = qtyBtn.getAttribute("href") || "";
+            var isInc = href.indexOf("/increase") !== -1;
+            var delta = isInc ? 1 : -1;
+            var row = document.querySelector('tr[data-chk-row="' + itemId + '"]');
+            if (!row) return;
+            var pEl = row.querySelector(".chk-item-price");
+            var qEl = row.querySelector(".chk-item-qty");
+            var tEl = row.querySelector(".chk-item-total");
+            var unitPrice = parseRupee(pEl ? pEl.textContent : "0");
+            var prevQty = parseInt(qEl ? qEl.textContent : "1", 10) || 1;
+            var nextQty = prevQty + delta;
+            if (isInc && nextQty > 25) {
+                if (typeof showToast === "function") showToast("Maximum 25 units allowed per item.", true);
+                return;
+            }
+            var rowHtmlBackup = row.outerHTML;
+            var prevSubText = (document.getElementById("summary-subtotal") || {}).textContent;
+            var prevBadge = parseInt((document.getElementById("nav-cart-badge") || {}).textContent || "0", 10) || 0;
+
+            if (nextQty <= 0) {
+                row.style.opacity = "0.4";
+                row.style.display = "none";
+            } else {
+                if (qEl) qEl.textContent = nextQty;
+                if (tEl) tEl.textContent = "₹" + (Math.round(unitPrice * nextQty * 100) / 100);
+            }
+            optimisticCheckoutTotals(unitPrice * delta, delta);
+
+            enqueueChkOp(itemId, function() {
+                return fetch(href, {
+                    method: "POST",
+                    headers: {
+                        "X-Requested-With": "XMLHttpRequest",
+                        "X-CSRFToken": "{{ csrf_token }}"
+                    }
+                })
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
                     if (data.status === "warning" && typeof showToast === "function") {
                         showToast(data.message, true);
                     }
-                    var row = document.querySelector('tr[data-chk-row="' + qtyBtn.dataset.itemId + '"]');
-                    if (data.item_removed) {
-                        if (row) row.remove();
-                    } else if (row) {
-                        var pEl = row.querySelector(".chk-item-price");
-                        var qEl = row.querySelector(".chk-item-qty");
-                        var tEl = row.querySelector(".chk-item-total");
-                        if (pEl && data.item_price !== undefined) pEl.textContent = "₹" + data.item_price;
-                        if (qEl) qEl.textContent = data.item_qty;
-                        if (tEl) tEl.textContent = "₹" + data.item_total;
+                    var curRow = document.querySelector('tr[data-chk-row="' + itemId + '"]');
+                    if ((chkPendingCounts[itemId] || 0) <= 1) {
+                        if (data.item_removed) {
+                            if (curRow) curRow.remove();
+                        } else if (curRow) {
+                            curRow.style.display = "";
+                            curRow.style.opacity = "";
+                            var pCur = curRow.querySelector(".chk-item-price");
+                            var qCur = curRow.querySelector(".chk-item-qty");
+                            var tCur = curRow.querySelector(".chk-item-total");
+                            if (pCur && data.item_price !== undefined) pCur.textContent = "₹" + data.item_price;
+                            if (qCur) qCur.textContent = data.item_qty;
+                            if (tCur) tCur.textContent = "₹" + data.item_total;
+                        }
+                        applyCheckoutCartUpdate(data);
                     }
-                    applyCheckoutCartUpdate(data);
+                })
+                .catch(function() {
+                    if ((chkPendingCounts[itemId] || 0) <= 1) {
+                        var curRow = document.querySelector('tr[data-chk-row="' + itemId + '"]');
+                        if (curRow) {
+                            curRow.outerHTML = rowHtmlBackup;
+                        } else {
+                            var tbody = document.getElementById("checkout-items-tbody");
+                            if (tbody) tbody.insertAdjacentHTML("beforeend", rowHtmlBackup);
+                        }
+                        if (typeof updateNavbarCartCount === "function") updateNavbarCartCount(prevBadge);
+                        var subEl = document.getElementById("summary-subtotal");
+                        if (subEl && prevSubText) subEl.textContent = prevSubText;
+                        if (typeof showToast === "function") showToast("Could not update quantity. Please retry.", true);
+                    }
                 });
+            });
             return;
         }
 
         var remBtn = e.target.closest(".chk-remove-ajax");
         if (remBtn) {
             e.preventDefault();
-            fetch(remBtn.getAttribute("href"), {
-                method: "POST",
-                headers: {
-                    "X-Requested-With": "XMLHttpRequest",
-                    "X-CSRFToken": "{{ csrf_token }}"
-                }
-            })
+            var rItemId = remBtn.dataset.itemId || "";
+            var rRow = document.querySelector('tr[data-chk-row="' + rItemId + '"]');
+            var rQty = rRow ? (parseInt((rRow.querySelector(".chk-item-qty") || {}).textContent || "1", 10) || 1) : 1;
+            var rTot = rRow ? parseRupee((rRow.querySelector(".chk-item-total") || {}).textContent) : 0;
+            var rBackup = rRow ? rRow.outerHTML : "";
+            var rPrevBadge = parseInt((document.getElementById("nav-cart-badge") || {}).textContent || "0", 10) || 0;
+            if (rRow) rRow.remove();
+            optimisticCheckoutTotals(-rTot, -rQty);
+            if (typeof showToast === "function") showToast("Item removed from cart");
+
+            enqueueChkOp(rItemId, function() {
+                return fetch(remBtn.getAttribute("href"), {
+                    method: "POST",
+                    headers: {
+                        "X-Requested-With": "XMLHttpRequest",
+                        "X-CSRFToken": "{{ csrf_token }}"
+                    }
+                })
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    var row = document.querySelector('tr[data-chk-row="' + remBtn.dataset.itemId + '"]');
-                    if (row) row.remove();
                     applyCheckoutCartUpdate(data);
-                    if (typeof showToast === "function") showToast("Item removed from cart");
+                })
+                .catch(function() {
+                    var tbody = document.getElementById("checkout-items-tbody");
+                    if (tbody && rBackup) tbody.insertAdjacentHTML("beforeend", rBackup);
+                    optimisticCheckoutTotals(rTot, rQty);
+                    if (typeof updateNavbarCartCount === "function") updateNavbarCartCount(rPrevBadge);
+                    if (typeof showToast === "function") showToast("Could not remove item. Please retry.", true);
                 });
+            });
         }
     });
 
@@ -652,164 +799,361 @@
         walletCb.addEventListener("change", recalcSummary);
     }
 
-    // Zomato / Swiggy Style Saved & Suggested Location Autoset
-    (function initCheckoutLocationPresets() {
-        var suggestedData = {
-            label: "Suggested",
-            company: "Samudra Complex",
-            address: "Samudra Complex, C.G Road, Navrangpura",
-            city: "Ahmedabad",
-            zipcode: "380009",
-            country: "India"
-        };
-        var sugEl = document.getElementById("checkout-suggested-loc");
-        if (sugEl) {
+    // Per-User Saved Delivery Addresses (empty-first, DB-backed, strict max 4 per user)
+    (function initSavedAddresses() {
+        var addresses = [];
+        var rawEl = document.getElementById("checkout-saved-addresses");
+        if (rawEl) {
             try {
-                var parsedSug = JSON.parse(sugEl.textContent || "{}");
-                if (parsedSug && parsedSug.address) {
-                    suggestedData = Object.assign({}, suggestedData, parsedSug, { label: "Suggested" });
-                }
-            } catch (e) {}
+                var parsed = JSON.parse(rawEl.textContent || "[]");
+                if (Array.isArray(parsed)) addresses = parsed;
+            } catch (e) {
+                addresses = [];
+            }
         }
 
-        var defaultPresets = {
-            suggested: suggestedData,
-            home: {
-                label: "Home",
-                company: "Green Valley Residency",
-                address: "B-204, Green Valley Residency, Satellite Road",
-                city: "Ahmedabad",
-                zipcode: "380015",
-                country: "India"
-            },
-            office: {
-                label: "Office",
-                company: "Pinnacle Business Park",
-                address: "402, Pinnacle Business Park, Prahlad Nagar",
-                city: "Ahmedabad",
-                zipcode: "380015",
-                country: "India"
-            },
-            work: {
-                label: "Work",
-                company: "Titanium City Centre",
-                address: "305, Titanium City Centre, Anand Nagar Road",
-                city: "Ahmedabad",
-                zipcode: "380015",
-                country: "India"
-            },
-            other: {
-                label: "Other",
-                company: "Shivalik Avenue",
-                address: "12, Shivalik Avenue, Bodakdev, S.G Highway",
-                city: "Ahmedabad",
-                zipcode: "380054",
-                country: "India"
-            }
-        };
+        var selectedAddressId = null;
+        var editingAddressId = null;
+        var selectedLabel = "Home";
 
-        var storageKey = "fruitables_saved_locs_u{{ user.id|default:0 }}";
-        var presets = JSON.parse(JSON.stringify(defaultPresets));
-        try {
-            var savedRaw = localStorage.getItem(storageKey);
-            if (savedRaw) {
-                var savedObj = JSON.parse(savedRaw);
-                if (savedObj && typeof savedObj === "object") {
-                    ["home", "office", "work", "other"].forEach(function(k) {
-                        if (savedObj[k] && savedObj[k].address) {
-                            presets[k] = Object.assign({}, presets[k], savedObj[k]);
-                        }
-                    });
-                }
-            }
-        } catch (e) {}
+        var gridEl = document.getElementById("saved-addresses-grid");
+        var countBadge = document.getElementById("saved-addr-count-badge");
+        var summaryEl = document.getElementById("selected-location-summary");
+        var saveBtn = document.getElementById("save-address-btn");
+        var cancelEditBtn = document.getElementById("cancel-edit-address-btn");
+        var panelTitle = document.getElementById("save-addr-panel-title");
+        var limitNote = document.getElementById("save-address-limit-note");
+        var labelInput = document.getElementById("save-address-label-input");
+        var saveOnOrderCb = document.getElementById("save-address-on-order");
+        var saveOnOrderWrap = document.getElementById("save-on-order-wrap");
 
-        var activeLocKey = "suggested";
+        var fFirst = document.querySelector('#checkout-form input[name="first_name"]');
+        var fLast = document.querySelector('#checkout-form input[name="last_name"]');
         var fCompany = document.querySelector('#checkout-form input[name="company"]');
         var fAddress = document.querySelector('#checkout-form input[name="address"]');
         var fCity = document.querySelector('#checkout-form input[name="city"]');
         var fZip = document.querySelector('#checkout-form input[name="zipcode"]');
         var fCountry = document.querySelector('#checkout-form input[name="country"]');
-        var summaryEl = document.getElementById("selected-location-summary");
+        var fMobile = document.querySelector('#checkout-form input[name="mobile"]');
+        var fEmail = document.querySelector('#checkout-form input[name="email"]');
 
-        function updatePreviews() {
-            Object.keys(presets).forEach(function(key) {
-                var pEl = document.querySelector('[data-loc-preview="' + key + '"]');
-                if (pEl && presets[key]) {
-                    pEl.textContent = presets[key].address + ", " + presets[key].city;
+        function iconMeta(label) {
+            if (label === "Home") return { cls: "fas fa-home text-success" };
+            if (label === "Office") return { cls: "fas fa-building text-info" };
+            return { cls: "fas fa-map-pin text-warning" };
+        }
+
+        function setLabel(lbl) {
+            selectedLabel = (lbl === "Home" || lbl === "Office" || lbl === "Other") ? lbl : "Other";
+            if (labelInput) labelInput.value = selectedLabel;
+            document.querySelectorAll(".save-addr-label-pill").forEach(function(p) {
+                var active = p.dataset.label === selectedLabel;
+                p.classList.toggle("btn-primary", active);
+                p.classList.toggle("text-white", active);
+                p.classList.toggle("active", active);
+                p.classList.toggle("btn-outline-secondary", !active);
+            });
+            if (editingAddressId && saveBtn) {
+                saveBtn.innerHTML = '<i class="fas fa-check me-1"></i> Update ' + selectedLabel + ' Address';
+            }
+        }
+
+        function syncSaveState() {
+            var count = addresses.length;
+            if (countBadge) countBadge.textContent = count + " / " + maxSavedAddresses + " Saved";
+            var atLimit = count >= maxSavedAddresses && !editingAddressId;
+            if (limitNote) limitNote.classList.toggle("d-none", !atLimit);
+            if (saveBtn) {
+                saveBtn.disabled = atLimit;
+                if (editingAddressId) {
+                    saveBtn.innerHTML = '<i class="fas fa-check me-1"></i> Update ' + selectedLabel + ' Address';
+                } else {
+                    saveBtn.innerHTML = '<i class="fas fa-bookmark me-1"></i> Save Address';
                 }
-            });
+            }
+            if (panelTitle) {
+                panelTitle.textContent = editingAddressId ? "Editing saved address" : "Save this address for next time";
+            }
+            if (cancelEditBtn) cancelEditBtn.classList.toggle("d-none", !editingAddressId);
+            if (saveOnOrderWrap && saveOnOrderCb) {
+                var hideOrderSave = atLimit || Boolean(editingAddressId);
+                saveOnOrderWrap.classList.toggle("d-none", hideOrderSave);
+                if (hideOrderSave) saveOnOrderCb.checked = false;
+            }
         }
 
-        function applyLocationPreset(key, silent) {
-            var loc = presets[key];
-            if (!loc) return;
-            activeLocKey = key;
-
-            document.querySelectorAll(".location-preset-card").forEach(function(card) {
-                card.classList.toggle("active", card.dataset.locKey === key);
-            });
-
-            if (fCompany) fCompany.value = loc.company || "";
-            if (fAddress) fAddress.value = loc.address || "";
-            if (fCity) fCity.value = loc.city || "";
-            if (fZip) fZip.value = loc.zipcode || "";
-            if (fCountry) fCountry.value = loc.country || "India";
-
-            if (summaryEl) {
+        function updateSummary(addr) {
+            if (!summaryEl) return;
+            if (!addr) {
+                summaryEl.classList.add("d-none");
                 summaryEl.textContent = "";
-                var icon = document.createElement("i");
-                icon.className = "fas fa-check-circle text-success me-1";
-                summaryEl.appendChild(icon);
-                summaryEl.appendChild(document.createTextNode(" Delivering to "));
-                var strong = document.createElement("strong");
-                strong.textContent = loc.label;
-                summaryEl.appendChild(strong);
-                summaryEl.appendChild(document.createTextNode(": " + loc.address + ", " + loc.city + " - " + loc.zipcode));
+                return;
             }
-
-            if (!silent && typeof showToast === "function") {
-                showToast("Delivery address set to " + loc.label + "!");
-            }
+            summaryEl.classList.remove("d-none");
+            summaryEl.textContent = "";
+            var icon = document.createElement("i");
+            icon.className = "fas fa-check-circle text-success me-1";
+            summaryEl.appendChild(icon);
+            summaryEl.appendChild(document.createTextNode(" Delivering to "));
+            var strong = document.createElement("strong");
+            strong.textContent = addr.label;
+            summaryEl.appendChild(strong);
+            summaryEl.appendChild(document.createTextNode(": " + addr.address + ", " + addr.city + " - " + addr.zipcode));
         }
 
-        document.querySelectorAll(".location-preset-card").forEach(function(card) {
-            card.addEventListener("click", function() {
-                applyLocationPreset(card.dataset.locKey, false);
+        function findAddressById(id) {
+            var numId = parseInt(id, 10);
+            for (var i = 0; i < addresses.length; i++) {
+                if (parseInt(addresses[i].id, 10) === numId) return addresses[i];
+            }
+            return null;
+        }
+
+        function fillFormFromAddress(addr) {
+            if (!addr) return;
+            if (addr.first_name && fFirst) fFirst.value = addr.first_name;
+            if (addr.last_name && fLast) fLast.value = addr.last_name;
+            if (fCompany) fCompany.value = addr.company || "";
+            if (fAddress) fAddress.value = addr.address || "";
+            if (fCity) fCity.value = addr.city || "";
+            if (fZip) fZip.value = addr.zipcode || "";
+            if (fCountry) fCountry.value = addr.country || "India";
+            if (addr.mobile && fMobile) fMobile.value = addr.mobile;
+            if (addr.email && fEmail) fEmail.value = addr.email;
+        }
+
+        function highlightActiveCard() {
+            document.querySelectorAll(".saved-addr-card").forEach(function(card) {
+                var cid = parseInt(card.dataset.addrId, 10);
+                card.classList.toggle("active", selectedAddressId !== null && cid === parseInt(selectedAddressId, 10));
+            });
+        }
+
+        function renderAddressGrid() {
+            if (!gridEl) return;
+            gridEl.innerHTML = "";
+            if (!addresses.length) {
+                var emptyCol = document.createElement("div");
+                emptyCol.className = "col-12";
+                emptyCol.id = "saved-addr-empty-state";
+                var emptyBox = document.createElement("div");
+                emptyBox.className = "saved-addr-empty rounded-3 px-3 py-2 small text-muted";
+                emptyBox.innerHTML = '<i class="fas fa-info-circle text-primary me-1"></i> No saved addresses yet. Fill in your delivery address below, choose <strong>Home</strong>, <strong>Office</strong>, or <strong>Other</strong>, and save up to <strong>' + maxSavedAddresses + '</strong> addresses.';
+                emptyCol.appendChild(emptyBox);
+                gridEl.appendChild(emptyCol);
+                syncSaveState();
+                return;
+            }
+            addresses.forEach(function(addr) {
+                var col = document.createElement("div");
+                col.className = "col-12 col-sm-6";
+                col.setAttribute("data-saved-addr-col", addr.id);
+
+                var card = document.createElement("div");
+                card.className = "saved-addr-card h-100" + (selectedAddressId === addr.id ? " active" : "");
+                card.setAttribute("data-addr-id", addr.id);
+
+                var topRow = document.createElement("div");
+                topRow.className = "d-flex justify-content-between align-items-center gap-2 mb-1";
+
+                var useTop = document.createElement("button");
+                useTop.type = "button";
+                useTop.className = "btn btn-link p-0 text-start text-decoration-none saved-addr-use-btn flex-grow-1 min-w-0";
+                useTop.setAttribute("data-addr-id", addr.id);
+                var lblSpan = document.createElement("span");
+                lblSpan.className = "fw-bold small d-inline-flex align-items-center gap-1";
+                var lblIcon = document.createElement("i");
+                lblIcon.className = iconMeta(addr.label).cls;
+                var lblTxt = document.createElement("span");
+                lblTxt.textContent = addr.label;
+                lblSpan.appendChild(lblIcon);
+                lblSpan.appendChild(lblTxt);
+                useTop.appendChild(lblSpan);
+
+                var actions = document.createElement("div");
+                actions.className = "d-flex align-items-center gap-1 flex-shrink-0";
+
+                var editBtn = document.createElement("button");
+                editBtn.type = "button";
+                editBtn.className = "btn btn-sm btn-outline-secondary rounded-circle saved-addr-action-btn saved-addr-edit-btn";
+                editBtn.setAttribute("data-addr-id", addr.id);
+                editBtn.setAttribute("title", "Edit " + addr.label + " address");
+                editBtn.setAttribute("aria-label", "Edit " + addr.label + " address");
+                editBtn.innerHTML = '<i class="fas fa-pen"></i>';
+
+                var delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "btn btn-sm btn-outline-danger rounded-circle saved-addr-action-btn saved-addr-delete-btn";
+                delBtn.setAttribute("data-addr-id", addr.id);
+                delBtn.setAttribute("title", "Delete " + addr.label + " address");
+                delBtn.setAttribute("aria-label", "Delete " + addr.label + " address");
+                delBtn.innerHTML = '<i class="fas fa-trash"></i>';
+
+                actions.appendChild(editBtn);
+                actions.appendChild(delBtn);
+                topRow.appendChild(useTop);
+                topRow.appendChild(actions);
+
+                var useBody = document.createElement("button");
+                useBody.type = "button";
+                useBody.className = "btn btn-link p-0 text-start text-decoration-none w-100 saved-addr-use-btn";
+                useBody.setAttribute("data-addr-id", addr.id);
+                var subDiv = document.createElement("div");
+                subDiv.className = "loc-sub";
+                subDiv.textContent = addr.address + (addr.company ? ", " + addr.company : "");
+                var metaDiv = document.createElement("div");
+                metaDiv.className = "loc-meta";
+                metaDiv.textContent = addr.city + " - " + addr.zipcode + (addr.mobile ? " • " + addr.mobile : "");
+                useBody.appendChild(subDiv);
+                useBody.appendChild(metaDiv);
+
+                card.appendChild(topRow);
+                card.appendChild(useBody);
+                col.appendChild(card);
+                gridEl.appendChild(col);
+            });
+            syncSaveState();
+        }
+
+        document.querySelectorAll(".save-addr-label-pill").forEach(function(pill) {
+            pill.addEventListener("click", function() {
+                setLabel(pill.dataset.label);
             });
         });
 
-        var saveBtn = document.getElementById("save-location-preset-btn");
-        if (saveBtn) {
-            saveBtn.addEventListener("click", function() {
-                var targetKey = activeLocKey === "suggested" ? "other" : activeLocKey;
-                var addrVal = fAddress ? fAddress.value.trim() : "";
-                var cityVal = fCity ? fCity.value.trim() : "";
-                var zipVal = fZip ? fZip.value.trim() : "";
-                if (!addrVal || !cityVal || !zipVal) {
-                    if (typeof showToast === "function") showToast("Fill Address, City, and Zipcode first.", true);
+        if (gridEl) {
+            gridEl.addEventListener("click", function(e) {
+                var editBtn = e.target.closest(".saved-addr-edit-btn");
+                if (editBtn) {
+                    var ea = findAddressById(editBtn.dataset.addrId);
+                    if (!ea) return;
+                    selectedAddressId = ea.id;
+                    editingAddressId = ea.id;
+                    fillFormFromAddress(ea);
+                    setLabel(ea.label);
+                    updateSummary(ea);
+                    highlightActiveCard();
+                    syncSaveState();
+                    var panel = document.getElementById("save-address-panel");
+                    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
                     return;
                 }
-                presets[targetKey] = {
-                    label: defaultPresets[targetKey].label,
-                    company: fCompany ? fCompany.value.trim() : "",
-                    address: addrVal,
-                    city: cityVal,
-                    zipcode: zipVal,
-                    country: fCountry ? (fCountry.value.trim() || "India") : "India"
-                };
-                try {
-                    var toSave = {};
-                    ["home", "office", "work", "other"].forEach(function(k) {
-                        toSave[k] = presets[k];
+
+                var delBtn = e.target.closest(".saved-addr-delete-btn");
+                if (delBtn) {
+                    var da = findAddressById(delBtn.dataset.addrId);
+                    if (!da) return;
+                    if (!window.confirm("Delete your saved " + da.label + " address?")) return;
+                    delBtn.disabled = true;
+                    fetch("/api/addresses/" + da.id + "/delete/", {
+                        method: "POST",
+                        headers: {
+                            "X-CSRFToken": "{{ csrf_token }}",
+                            "X-Requested-With": "XMLHttpRequest"
+                        }
+                    })
+                    .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+                    .then(function(res) {
+                        if (!res.ok || res.data.status !== "deleted") {
+                            if (typeof showToast === "function") showToast((res.data && res.data.error) || "Could not delete address.", true);
+                            delBtn.disabled = false;
+                            return;
+                        }
+                        addresses = res.data.addresses || [];
+                        if (selectedAddressId === da.id) {
+                            selectedAddressId = null;
+                            updateSummary(null);
+                        }
+                        if (editingAddressId === da.id) {
+                            editingAddressId = null;
+                        }
+                        renderAddressGrid();
+                        if (typeof showToast === "function") showToast("Saved address deleted.");
+                    })
+                    .catch(function() {
+                        delBtn.disabled = false;
+                        if (typeof showToast === "function") showToast("Network error while deleting address.", true);
                     });
-                    localStorage.setItem(storageKey, JSON.stringify(toSave));
-                } catch (e) {}
-                updatePreviews();
-                applyLocationPreset(targetKey, true);
-                if (typeof showToast === "function") {
-                    showToast("Saved address to " + presets[targetKey].label + "!");
+                    return;
                 }
+
+                var useBtn = e.target.closest(".saved-addr-use-btn");
+                if (useBtn) {
+                    var ua = findAddressById(useBtn.dataset.addrId);
+                    if (!ua) return;
+                    selectedAddressId = ua.id;
+                    editingAddressId = null;
+                    fillFormFromAddress(ua);
+                    setLabel(ua.label);
+                    updateSummary(ua);
+                    highlightActiveCard();
+                    syncSaveState();
+                    if (typeof showToast === "function") showToast("Filled " + ua.label + " address!");
+                }
+            });
+        }
+
+        if (cancelEditBtn) {
+            cancelEditBtn.addEventListener("click", function() {
+                editingAddressId = null;
+                syncSaveState();
+            });
+        }
+
+        if (saveBtn) {
+            saveBtn.addEventListener("click", function() {
+                var payload = {
+                    address_id: editingAddressId || null,
+                    label: selectedLabel,
+                    first_name: fFirst ? fFirst.value.trim() : "",
+                    last_name: fLast ? fLast.value.trim() : "",
+                    company: fCompany ? fCompany.value.trim() : "",
+                    address: fAddress ? fAddress.value.trim() : "",
+                    city: fCity ? fCity.value.trim() : "",
+                    zipcode: fZip ? fZip.value.trim() : "",
+                    country: fCountry ? (fCountry.value.trim() || "India") : "India",
+                    mobile: fMobile ? fMobile.value.trim() : "",
+                    email: fEmail ? fEmail.value.trim() : ""
+                };
+                if (!payload.address || !payload.city || !payload.zipcode) {
+                    if (typeof showToast === "function") showToast("Enter Street Address, Town/City, and Postcode/Zip first.", true);
+                    if (!payload.address && fAddress) fAddress.focus();
+                    else if (!payload.city && fCity) fCity.focus();
+                    else if (!payload.zipcode && fZip) fZip.focus();
+                    return;
+                }
+                saveBtn.disabled = true;
+                fetch("{% url 'save_address' %}", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": "{{ csrf_token }}",
+                        "X-Requested-With": "XMLHttpRequest"
+                    },
+                    body: JSON.stringify(payload)
+                })
+                .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+                .then(function(res) {
+                    if (!res.ok || res.data.status !== "saved") {
+                        if (typeof showToast === "function") showToast((res.data && res.data.error) || "Could not save address.", true);
+                        syncSaveState();
+                        return;
+                    }
+                    addresses = res.data.addresses || [];
+                    var savedAddr = res.data.address;
+                    selectedAddressId = savedAddr ? savedAddr.id : null;
+                    var wasEdit = Boolean(editingAddressId);
+                    editingAddressId = null;
+                    renderAddressGrid();
+                    if (savedAddr) updateSummary(savedAddr);
+                    if (typeof showToast === "function") {
+                        showToast((wasEdit ? "Updated " : "Saved ") + (savedAddr ? savedAddr.label : selectedLabel) + " address!");
+                    }
+                })
+                .catch(function() {
+                    if (typeof showToast === "function") showToast("Network error while saving address.", true);
+                    syncSaveState();
+                });
             });
         }
 
@@ -817,37 +1161,56 @@
         if (detectBtn) {
             detectBtn.addEventListener("click", function() {
                 if (!navigator.geolocation) {
-                    applyLocationPreset("suggested", false);
+                    if (typeof showToast === "function") showToast("Location detection is not supported on this browser. Please enter your address manually.", true);
                     return;
                 }
+                var origHtml = detectBtn.innerHTML;
                 detectBtn.disabled = true;
+                detectBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Detecting...';
                 navigator.geolocation.getCurrentPosition(
                     function(pos) {
-                        var lat = pos.coords.latitude.toFixed(4);
-                        var lng = pos.coords.longitude.toFixed(4);
-                        presets.suggested = {
-                            label: "Suggested",
-                            company: "Current GPS Location",
-                            address: "Near C.G Road Hub (GPS: " + lat + ", " + lng + ")",
-                            city: "Ahmedabad",
-                            zipcode: "380009",
-                            country: "India"
-                        };
-                        updatePreviews();
-                        applyLocationPreset("suggested", false);
-                        detectBtn.disabled = false;
+                        var lat = pos.coords.latitude;
+                        var lng = pos.coords.longitude;
+                        fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lng))
+                            .then(function(r) { return r.ok ? r.json() : null; })
+                            .then(function(geo) {
+                                var a = (geo && geo.address) || {};
+                                var roadParts = [a.house_number, a.road, a.neighbourhood, a.suburb].filter(Boolean);
+                                var street = roadParts.join(", ") || (geo && geo.display_name ? geo.display_name.split(",").slice(0, 3).join(",").trim() : "");
+                                var city = a.city || a.town || a.village || a.state_district || "";
+                                var zip = a.postcode || "";
+                                var country = a.country || "India";
+                                if (street && fAddress) fAddress.value = street;
+                                if (city && fCity) fCity.value = city;
+                                if (zip && fZip) fZip.value = zip;
+                                if (country && fCountry) fCountry.value = country;
+                                selectedAddressId = null;
+                                highlightActiveCard();
+                                updateSummary(null);
+                                if (typeof showToast === "function") {
+                                    if (street || city || zip) showToast("Location filled — please verify and save if needed.");
+                                    else showToast("Got coordinates, please enter street address manually.", true);
+                                }
+                            })
+                            .catch(function() {
+                                if (typeof showToast === "function") showToast("Could not look up street address. Please enter it manually.", true);
+                            })
+                            .finally(function() {
+                                detectBtn.disabled = false;
+                                detectBtn.innerHTML = origHtml;
+                            });
                     },
                     function() {
-                        applyLocationPreset("suggested", false);
                         detectBtn.disabled = false;
+                        detectBtn.innerHTML = origHtml;
+                        if (typeof showToast === "function") showToast("Location permission denied. Please enter your address manually.", true);
                     },
-                    { timeout: 5000 }
+                    { timeout: 8000, enableHighAccuracy: false }
                 );
             });
         }
 
-        updatePreviews();
-        applyLocationPreset("suggested", true);
+        syncSaveState();
     })();
 
     var _fruitablesIdemKey = "";

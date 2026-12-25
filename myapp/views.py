@@ -21,6 +21,8 @@ from django.core.paginator import Paginator
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Case, Count, F, IntegerField, Q, Sum, Value, When
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -42,6 +44,7 @@ from .models import (
     OrderItem,
     ProductVariant,
     Review,
+    SavedAddress,
     Testimonial,
     WalletTransaction,
     Wishlist,
@@ -204,9 +207,10 @@ def _resolve_variant_and_price(product, variant_label=None, variant_id=None):
     return product.display_pack_weight, Decimal(str(product.products_price))
 
 
-def _build_cart_map(cart):
+def _build_cart_map(cart, db_items=None):
     cart_map = {}
-    for ci in cart.items.all():
+    items = db_items if db_items is not None else cart.items.all()
+    for ci in items:
         lbl = (ci.variant_label or "").strip()
         key = f"{ci.product_id}__{lbl.lower()}"
         cart_map[key] = {
@@ -219,7 +223,7 @@ def _build_cart_map(cart):
 
 
 def _sync_session_from_db(request, user_id, cart, db_items=None):
-    cart_items_qs = db_items if db_items is not None else cart.items.select_related("product").all()
+    cart_items_qs = list(db_items) if db_items is not None else list(cart.items.select_related("product").all())
     session_cart = {}
     for item in cart_items_qs:
         key = f"{item.product_id}__{item.variant_label}" if item.variant_label else str(item.product_id)
@@ -236,10 +240,12 @@ def _sync_session_from_db(request, user_id, cart, db_items=None):
     return cart_items_qs
 
 
-def _get_user_cart_data(request, user_id):
+def _get_user_cart_data(request, user_id, cart=None, db_items=None, skip_session_sync=False):
     """Return (cart_items_list, subtotal, total_qty) from DB CartItem, migrating legacy session cart if needed."""
-    cart = _get_or_create_user_cart(user_id)
-    db_items = list(cart.items.select_related("product").prefetch_related("product__variants").all())
+    if cart is None:
+        cart = _get_or_create_user_cart(user_id)
+    if db_items is None:
+        db_items = list(cart.items.select_related("product").prefetch_related("product__variants").all())
 
     if not db_items:
         legacy_cart = request.session.get(f"cart_{user_id}", {})
@@ -283,7 +289,8 @@ def _get_user_cart_data(request, user_id):
                 item.variant_label = resolved_lbl
             item.save(update_fields=["unit_price", "variant_label"])
 
-    _sync_session_from_db(request, user_id, cart, db_items=db_items)
+    if not skip_session_sync:
+        _sync_session_from_db(request, user_id, cart, db_items=db_items)
 
     cart_items = []
     subtotal = 0.0
@@ -724,6 +731,51 @@ def _build_testimonials_context(page_num=1, per_page=12, rating_filter=None, que
     }
 
 
+def _get_catalog_cache_ver():
+    ver = cache.get("fruitables_catalog_ver")
+    if ver is None:
+        ver = 1
+        cache.set("fruitables_catalog_ver", ver, timeout=None)
+    return ver
+
+
+def _bump_catalog_cache(product_id=None):
+    try:
+        cache.incr("fruitables_catalog_ver")
+    except Exception:
+        cur = cache.get("fruitables_catalog_ver") or 1
+        cache.set("fruitables_catalog_ver", int(cur) + 1, timeout=None)
+    cache.delete("fruitables_shop_facets_v1")
+    cache.delete("fruitables_live_home_stats_v1")
+
+
+@receiver([post_save, post_delete], sender=new_products)
+def _on_product_changed(sender, instance, **kwargs):
+    _bump_catalog_cache(getattr(instance, "id", None))
+
+
+@receiver([post_save, post_delete], sender=Category)
+@receiver([post_save, post_delete], sender=Colour_fillter)
+@receiver([post_save, post_delete], sender=size_fillter)
+def _on_facet_changed(sender, **kwargs):
+    _bump_catalog_cache()
+
+
+@receiver([post_save, post_delete], sender=ProductVariant)
+def _on_variant_changed(sender, instance, **kwargs):
+    _bump_catalog_cache(getattr(instance, "product_id", None))
+
+
+@receiver([post_save, post_delete], sender=Order)
+def _on_order_changed(sender, **kwargs):
+    cache.delete("fruitables_live_home_stats_v1")
+    try:
+        cache.incr("fruitables_catalog_ver")
+    except Exception:
+        cur = cache.get("fruitables_catalog_ver") or 1
+        cache.set("fruitables_catalog_ver", int(cur) + 1, timeout=None)
+
+
 def index(request):
     category_id = _parse_positive_int(request.GET.get("category"))
     user_id = request.session.get("user_id")
@@ -735,7 +787,8 @@ def index(request):
     else:
         wishlist_ids = []
 
-    cache_key = f"fruitables_home_public_v1_{category_id or 'all'}"
+    ver = _get_catalog_cache_ver()
+    cache_key = f"fruitables_home_public_v{ver}_{category_id or 'all'}"
     public_ctx = cache.get(cache_key)
     if public_ctx is None:
         if category_id:
@@ -822,6 +875,37 @@ def live_stats(request):
     return resp
 
 
+def _get_cached_shop_facets():
+    facets = cache.get("fruitables_shop_facets_v1")
+    if facets is not None:
+        return facets
+    cid = list(Category.objects.annotate(Count=Count("new_products")))
+    colour_id = list(Colour_fillter.objects.annotate(Count=Count("new_products")))
+    size_id = list(size_fillter.objects.all())
+    featured_names = ["apple", "kiwi", "broccoli"]
+    feat_q = Q(is_featured=True)
+    for fn in featured_names:
+        feat_q |= Q(products_name__iexact=fn)
+    featured_qs = list(new_products.objects.filter(feat_q).order_by("-is_featured", "id")[:10])
+    featured_map = {p.products_name.lower(): p for p in featured_qs}
+    featured_products = [featured_map[n] for n in featured_names if n in featured_map]
+    for fp in featured_qs:
+        if len(featured_products) >= 3:
+            break
+        if fp not in featured_products:
+            featured_products.append(fp)
+    if not featured_products:
+        featured_products = list(new_products.objects.order_by("id")[:3])
+    facets = {
+        "cid": cid,
+        "colour_id": colour_id,
+        "size_id": size_id,
+        "featured_products": featured_products,
+    }
+    cache.set("fruitables_shop_facets_v1", facets, timeout=180)
+    return facets
+
+
 def _render_shop_listing(request, pid, extra_context=None):
     user_id = request.session.get("user_id")
     if user_id:
@@ -831,9 +915,11 @@ def _render_shop_listing(request, pid, extra_context=None):
     else:
         wishlist_ids = []
 
-    cid = Category.objects.annotate(Count=Count("new_products"))
-    colour_id = Colour_fillter.objects.annotate(Count=Count("new_products"))
-    size_id = size_fillter.objects.all()
+    facets = _get_cached_shop_facets()
+    cid = facets["cid"]
+    colour_id = facets["colour_id"]
+    size_id = facets["size_id"]
+    featured_products = facets["featured_products"]
 
     sort_by = request.GET.get("sort", "trending")
     price_range = request.GET.get("price_range", "")
@@ -858,81 +944,79 @@ def _render_shop_listing(request, pid, extra_context=None):
     min_price = str(int(min_dec) if min_dec == min_dec.to_integral_value() else min_dec) if min_dec is not None else ""
     max_price = str(int(max_dec) if max_dec == max_dec.to_integral_value() else max_dec) if max_dec is not None else ""
 
-    if price_range == "under_100":
-        pid = pid.filter(products_price__lt=100)
-    elif price_range == "100_250":
-        pid = pid.filter(products_price__gte=100, products_price__lte=250)
-    elif price_range == "above_250":
-        pid = pid.filter(products_price__gt=250)
-
-    if min_dec is not None and max_dec is not None:
-        pid = pid.filter(products_price__gte=min_dec, products_price__lte=max_dec)
-    elif min_dec is not None:
-        pid = pid.filter(products_price__gte=min_dec)
-    elif max_dec is not None:
-        pid = pid.filter(products_price__lte=max_dec)
-
-    if season_filter == "winter":
-        pid = pid.filter(Q(season_tag="winter") | Q(season__icontains="Winter"))
-    elif season_filter == "summer":
-        pid = pid.filter(Q(season_tag="summer") | Q(season__icontains="Summer"))
-    elif season_filter == "monsoon":
-        pid = pid.filter(Q(season_tag="monsoon") | Q(season__icontains="Monsoon"))
-    elif season_filter == "all_year":
-        pid = pid.filter(Q(season_tag="all_year") | Q(season__icontains="All Year"))
-
-    if trending_filter == "1":
-        pid = pid.filter(is_trending=True)
-    if bestseller_filter == "1":
-        pid = pid.filter(is_bestseller=True)
-
-    if in_stock == "1":
-        pid = pid.filter(stock_qty__gt=0)
-
-    if sort_by == "price_asc":
-        pid = pid.order_by("products_price", "id")
-    elif sort_by == "price_desc":
-        pid = pid.order_by("-products_price", "id")
-    elif sort_by == "top_rated":
-        pid = pid.annotate(avg_rating=Avg("reviews__rating")).order_by(F("avg_rating").desc(nulls_last=True), "-is_bestseller", "id")
-    elif sort_by == "bestsellers":
-        pid = pid.annotate(order_hits=Count("orderitem")).order_by("-is_bestseller", "-order_hits", "id")
-    elif sort_by == "newest":
-        pid = pid.order_by("-date", "-id")
-    else:
-        pid = pid.annotate(order_hits=Count("orderitem")).order_by("-is_trending", "-is_bestseller", "-order_hits", "id")
-
-    pid = pid.prefetch_related("variants", "category", "reviews")
-
-    paginator = Paginator(pid, 15)
     page_number = request.GET.get("page", 1)
     try:
         page_number = int(page_number)
     except ValueError:
         page_number = 1
-    pid_page = paginator.get_page(page_number)
-    show_page = paginator.get_elided_page_range(page_number, on_each_side=1, on_ends=1)
 
     query_params = request.GET.copy()
     if "page" in query_params:
         query_params.pop("page")
 
-    featured_names = ["apple", "kiwi", "broccoli"]
-    feat_q = Q(is_featured=True)
-    for fn in featured_names:
-        feat_q |= Q(products_name__iexact=fn)
-    featured_qs = list(new_products.objects.filter(feat_q).order_by("-is_featured", "id")[:10])
-    featured_map = {p.products_name.lower(): p for p in featured_qs}
-    featured_products = [
-        featured_map[n] for n in featured_names if n in featured_map
-    ]
-    for fp in featured_qs:
-        if len(featured_products) >= 3:
-            break
-        if fp not in featured_products:
-            featured_products.append(fp)
-    if not featured_products:
-        featured_products = list(new_products.objects.order_by("id")[:3])
+    ver = _get_catalog_cache_ver()
+    list_cache_key = (
+        f"fruitables_shop_page_v{ver}_{request.path}_{query_params.urlencode()}_p{page_number}"
+        if len(query_params.urlencode()) < 160
+        else None
+    )
+    pid_page = cache.get(list_cache_key) if list_cache_key else None
+
+    if pid_page is None:
+        if price_range == "under_100":
+            pid = pid.filter(products_price__lt=100)
+        elif price_range == "100_250":
+            pid = pid.filter(products_price__gte=100, products_price__lte=250)
+        elif price_range == "above_250":
+            pid = pid.filter(products_price__gt=250)
+
+        if min_dec is not None and max_dec is not None:
+            pid = pid.filter(products_price__gte=min_dec, products_price__lte=max_dec)
+        elif min_dec is not None:
+            pid = pid.filter(products_price__gte=min_dec)
+        elif max_dec is not None:
+            pid = pid.filter(products_price__lte=max_dec)
+
+        if season_filter == "winter":
+            pid = pid.filter(Q(season_tag="winter") | Q(season__icontains="Winter"))
+        elif season_filter == "summer":
+            pid = pid.filter(Q(season_tag="summer") | Q(season__icontains="Summer"))
+        elif season_filter == "monsoon":
+            pid = pid.filter(Q(season_tag="monsoon") | Q(season__icontains="Monsoon"))
+        elif season_filter == "all_year":
+            pid = pid.filter(Q(season_tag="all_year") | Q(season__icontains="All Year"))
+
+        if trending_filter == "1":
+            pid = pid.filter(is_trending=True)
+        if bestseller_filter == "1":
+            pid = pid.filter(is_bestseller=True)
+
+        if in_stock == "1":
+            pid = pid.filter(stock_qty__gt=0)
+
+        if sort_by == "price_asc":
+            pid = pid.order_by("products_price", "id")
+        elif sort_by == "price_desc":
+            pid = pid.order_by("-products_price", "id")
+        elif sort_by == "top_rated":
+            pid = pid.annotate(avg_rating=Avg("reviews__rating")).order_by(F("avg_rating").desc(nulls_last=True), "-is_bestseller", "id")
+        elif sort_by == "bestsellers":
+            pid = pid.annotate(order_hits=Count("orderitem")).order_by("-is_bestseller", "-order_hits", "id")
+        elif sort_by == "newest":
+            pid = pid.order_by("-date", "-id")
+        else:
+            pid = pid.annotate(order_hits=Count("orderitem")).order_by("-is_trending", "-is_bestseller", "-order_hits", "id")
+
+        pid = pid.prefetch_related("variants", "category", "reviews")
+
+        paginator = Paginator(pid, 15)
+        pid_page = paginator.get_page(page_number)
+        # Materialize current page objects once so cache avoids re-querying DB
+        pid_page.object_list = list(pid_page.object_list)
+        if list_cache_key:
+            cache.set(list_cache_key, pid_page, timeout=45)
+
+    show_page = pid_page.paginator.get_elided_page_range(pid_page.number, on_each_side=1, on_ends=1)
 
     context = {
         "pid": pid_page,
@@ -1031,44 +1115,69 @@ def shop_detail(request):
     if product_id:
         if not product_id.isdigit():
             raise Http404("Product not found")
-        product = get_object_or_404(new_products, id=product_id)
-        request.session["last_viewed_product_id"] = product.id
-        request.session.modified = True
+        target_id = int(product_id)
+        if request.session.get("last_viewed_product_id") != target_id:
+            request.session["last_viewed_product_id"] = target_id
+            request.session.modified = True
     else:
         last_id = request.session.get("last_viewed_product_id")
-        product = new_products.objects.filter(id=last_id).first() if last_id else None
-        if product is None:
-            product = new_products.objects.order_by("-date").first()
-        if product is None:
-            return redirect("shop")
+        target_id = last_id if last_id else None
 
-    cid = Category.objects.annotate(Count=Count("new_products"))
-    colour_id = Colour_fillter.objects.annotate(Count=Count("new_products"))
-    size_id = size_fillter.objects.all()
+    ver = _get_catalog_cache_ver()
+    detail_cache_key = f"fruitables_detail_v{ver}_{target_id}" if target_id else None
+    public_detail = cache.get(detail_cache_key) if detail_cache_key else None
 
-    cat_name = (product.category.name or "").lower()
-    if "fruit" in cat_name:
-        related_qs = new_products.objects.filter(category__name__icontains="Fruit")
-    elif "vegetable" in cat_name:
-        related_qs = new_products.objects.filter(category__name__icontains="Vegetable")
-    else:
-        related_qs = new_products.objects.filter(category=product.category)
-
-    related = (
-        related_qs.exclude(id=product.id)
-        .select_related("category")
-        .prefetch_related("variants", "reviews")
-        .annotate(
-            same_cat=Case(
-                When(category=product.category, then=Value(0)),
-                default=Value(1),
-                output_field=IntegerField(),
+    if public_detail is None:
+        if target_id:
+            product = get_object_or_404(
+                new_products.objects.select_related("category").prefetch_related("variants", "reviews"),
+                id=target_id,
             )
-        )
-        .order_by("same_cat", "-date")[:8]
-    )
+        else:
+            product = (
+                new_products.objects.select_related("category")
+                .prefetch_related("variants", "reviews")
+                .order_by("-date")
+                .first()
+            )
+            if product is None:
+                return redirect("shop")
+            target_id = product.id
+            detail_cache_key = f"fruitables_detail_v{ver}_{target_id}"
 
-    reviews = product.reviews.select_related("user").order_by("-created_at")
+        cat_name = (product.category.name or "").lower()
+        if "fruit" in cat_name:
+            related_qs = new_products.objects.filter(category__name__icontains="Fruit")
+        elif "vegetable" in cat_name:
+            related_qs = new_products.objects.filter(category__name__icontains="Vegetable")
+        else:
+            related_qs = new_products.objects.filter(category=product.category)
+
+        related = list(
+            related_qs.exclude(id=product.id)
+            .select_related("category")
+            .prefetch_related("variants", "reviews")
+            .annotate(
+                same_cat=Case(
+                    When(category=product.category, then=Value(0)),
+                    default=Value(1),
+                    output_field=IntegerField(),
+                )
+            )
+            .order_by("same_cat", "-date")[:8]
+        )
+        reviews = list(product.reviews.select_related("user").order_by("-created_at"))
+        variants = product.get_variants_list()
+        public_detail = {
+            "product": product,
+            "variants": variants,
+            "related": related,
+            "reviews": reviews,
+        }
+        cache.set(detail_cache_key, public_detail, timeout=60)
+
+    product = public_detail["product"]
+    facets = _get_cached_shop_facets()
     user_id = request.session.get("user_id")
     can_review = False
     existing_review = None
@@ -1076,19 +1185,17 @@ def shop_detail(request):
         can_review = _user_has_verified_purchase(user_id, product)
         existing_review = Review.objects.filter(user_id=user_id, product=product).first()
 
-    variants = product.get_variants_list()
-
     return render(
         request,
         "shop_detail.html",
         {
-            "cid": cid,
-            "colour_id": colour_id,
-            "size_id": size_id,
+            "cid": facets["cid"],
+            "colour_id": facets["colour_id"],
+            "size_id": facets["size_id"],
             "product": product,
-            "variants": variants,
-            "related": related,
-            "reviews": reviews,
+            "variants": public_detail["variants"],
+            "related": public_detail["related"],
+            "reviews": public_detail["reviews"],
             "can_review": can_review,
             "existing_review": existing_review,
         },
@@ -1138,6 +1245,7 @@ def submit_review(request, product_id):
         product=product,
         defaults={"rating": rating, "comment": comment},
     )
+    _bump_catalog_cache(product.id)
     if _is_ajax(request):
         return JsonResponse({
             "status": "saved",
@@ -1177,26 +1285,64 @@ def add_to_cart(request):
     if not user_id:
         return JsonResponse({"status": "login_required"}, status=401)
 
-    product = get_object_or_404(new_products, id=product_id)
-    lbl, unit_price = _resolve_variant_and_price(
-        product, variant_label=variant_label, variant_id=variant_id
-    )
-    total_qty, stock_err = _add_product_to_cart_db(
-        request, user_id, product, quantity=quantity, variant_label=lbl, unit_price=unit_price
-    )
-    if stock_err:
-        return JsonResponse({"status": "out_of_stock", "message": stock_err})
+    with transaction.atomic():
+        app_user.objects.select_for_update().get(id=user_id)
+        product = get_object_or_404(
+            new_products.objects.select_for_update().prefetch_related("variants"),
+            id=product_id,
+        )
+        if product.stock_qty <= 0:
+            return JsonResponse({"status": "out_of_stock", "message": f"{product.products_name} is Sold Out!"})
 
-    cart = _get_or_create_user_cart(user_id)
-    ci = CartItem.objects.filter(cart=cart, product=product, variant_label=lbl).first()
+        lbl, unit_price = _resolve_variant_and_price(
+            product, variant_label=variant_label, variant_id=variant_id
+        )
+        cart = Cart.objects.filter(user_id=user_id).first()
+        if cart is None:
+            cart, _ = Cart.objects.get_or_create(user_id=user_id)
+
+        prod_items = list(CartItem.objects.filter(cart=cart, product=product))
+        existing_total_for_product = sum(ci.quantity for ci in prod_items)
+        if existing_total_for_product + quantity > new_products.MAX_PER_ORDER:
+            remaining_cap = max(0, new_products.MAX_PER_ORDER - existing_total_for_product)
+            return JsonResponse({
+                "status": "out_of_stock",
+                "message": (
+                    f"Maximum {new_products.MAX_PER_ORDER} units of {product.products_name} allowed per order"
+                    f" ({remaining_cap} more can be added)."
+                ),
+            })
+        if existing_total_for_product + quantity > product.stock_qty:
+            return JsonResponse({
+                "status": "out_of_stock",
+                "message": f"{product.products_name} does not have enough stock available.",
+            })
+
+        cart_item = next((ci for ci in prod_items if ci.variant_label == lbl), None)
+        if cart_item is None:
+            cart_item = CartItem.objects.create(
+                cart=cart,
+                product=product,
+                variant_label=lbl,
+                quantity=quantity,
+                unit_price=unit_price,
+            )
+        else:
+            cart_item.quantity = min(new_products.MAX_PER_ORDER, cart_item.quantity + quantity)
+            cart_item.unit_price = unit_price
+            cart_item.save(update_fields=["quantity", "unit_price"])
+
+    db_items = list(cart.items.select_related("product").all())
+    _sync_session_from_db(request, user_id, cart, db_items=db_items)
+    total_qty = sum(i.quantity for i in db_items)
     return JsonResponse({
         "status": "added",
         "cart_count": total_qty,
         "variant_label": lbl,
         "product_id": product.id,
-        "item_id": ci.id if ci else None,
-        "item_qty": ci.quantity if ci else quantity,
-        "cart_map": _build_cart_map(cart),
+        "item_id": cart_item.id,
+        "item_qty": cart_item.quantity,
+        "cart_map": _build_cart_map(cart, db_items=db_items),
     })
 
 
@@ -1255,8 +1401,10 @@ def _resolve_active_coupon_discount(request, user_id, subtotal):
     return None, 0
 
 
-def _build_cart_summary_json(request, user_id, extra=None):
-    cart_items, subtotal, total_qty = _get_user_cart_data(request, user_id)
+def _build_cart_summary_json(request, user_id, extra=None, cart=None, db_items=None):
+    cart_items, subtotal, total_qty = _get_user_cart_data(
+        request, user_id, cart=cart, db_items=db_items, skip_session_sync=(db_items is not None)
+    )
     free_threshold = 500
     shipping = 50 if 0 < subtotal < free_threshold else 0
     free_delivery_remaining = max(0, round(free_threshold - subtotal, 2)) if subtotal > 0 else free_threshold
@@ -1312,14 +1460,18 @@ def update_cart(request, product_id, action):
     item_id = request.POST.get("item_id") or request.GET.get("item_id")
     variant_label = (request.POST.get("variant") or request.GET.get("variant") or "").strip()
 
+    db_items = list(cart.items.select_related("product").prefetch_related("product__variants").all())
     if item_id and str(item_id).isdigit():
-        cart_item = CartItem.objects.filter(id=int(item_id), cart=cart).first()
+        target_id = int(item_id)
+        cart_item = next((ci for ci in db_items if ci.id == target_id), None)
     elif variant_label:
-        cart_item = CartItem.objects.filter(
-            cart=cart, product_id=product_id, variant_label__iexact=variant_label
-        ).first()
+        vl_low = variant_label.lower()
+        cart_item = next(
+            (ci for ci in db_items if ci.product_id == product_id and (ci.variant_label or "").strip().lower() == vl_low),
+            None,
+        )
     else:
-        cart_item = CartItem.objects.filter(cart=cart, product_id=product_id).first()
+        cart_item = next((ci for ci in db_items if ci.product_id == product_id), None)
 
     warning_msg = None
     item_removed = False
@@ -1331,9 +1483,7 @@ def update_cart(request, product_id, action):
 
     if cart_item:
         if action == "increase":
-            existing_total = sum(
-                ci.quantity for ci in CartItem.objects.filter(cart=cart, product=cart_item.product)
-            )
+            existing_total = sum(ci.quantity for ci in db_items if ci.product_id == cart_item.product_id)
             if existing_total + 1 > new_products.MAX_PER_ORDER:
                 warning_msg = f"Maximum {new_products.MAX_PER_ORDER} units of {cart_item.product.products_name} allowed per order."
                 if not _is_ajax(request):
@@ -1344,14 +1494,15 @@ def update_cart(request, product_id, action):
                     messages.warning(request, warning_msg)
             else:
                 cart_item.quantity = min(new_products.MAX_PER_ORDER, cart_item.quantity + 1)
-                cart_item.save()
+                cart_item.save(update_fields=["quantity"])
         elif action == "decrease":
             cart_item.quantity -= 1
             if cart_item.quantity <= 0:
                 cart_item.delete()
+                db_items = [ci for ci in db_items if ci.id != cart_item.id]
                 item_removed = True
             else:
-                cart_item.save()
+                cart_item.save(update_fields=["quantity"])
 
         if not item_removed:
             _, live_price = _resolve_variant_and_price(
@@ -1366,7 +1517,7 @@ def update_cart(request, product_id, action):
     else:
         item_removed = True
 
-    _sync_session_from_db(request, user_id, cart)
+    _sync_session_from_db(request, user_id, cart, db_items=db_items)
 
     if _is_ajax(request):
         return JsonResponse(_build_cart_summary_json(request, user_id, {
@@ -1379,7 +1530,7 @@ def update_cart(request, product_id, action):
             "item_price": item_price,
             "item_total": item_total,
             "item_removed": item_removed,
-        }))
+        }, cart=cart, db_items=db_items))
 
     if (
         request.resolver_match
@@ -1562,24 +1713,13 @@ def add_to_wishlist(request):
     if not product_id:
         return JsonResponse({"status": "error", "msg": "Invalid product"}, status=400)
 
-    try:
-        product = new_products.objects.get(id=product_id)
-    except new_products.DoesNotExist:
-        return JsonResponse({"status": "error", "msg": "Product not found"}, status=404)
-
-    wishlist_item = Wishlist.objects.filter(
-        user_id=user_id,
-        product=product,
-    ).first()
-
-    if wishlist_item:
-        wishlist_item.delete()
+    deleted_count, _ = Wishlist.objects.filter(user_id=user_id, product_id=product_id).delete()
+    if deleted_count > 0:
         status = "removed"
     else:
-        Wishlist.objects.create(
-            user_id=user_id,
-            product=product,
-        )
+        if not new_products.objects.filter(id=product_id).exists():
+            return JsonResponse({"status": "error", "msg": "Product not found"}, status=404)
+        Wishlist.objects.get_or_create(user_id=user_id, product_id=product_id)
         status = "added"
 
     wishlist_count = Wishlist.objects.filter(user_id=user_id).count()
@@ -1696,30 +1836,9 @@ def chackout(request):
     first_name_prefill = name_parts[0] if name_parts else ""
     last_name_prefill = name_parts[1] if len(name_parts) > 1 else ""
 
-    last_order = (
-        Order.objects.filter(user_id=user_id)
-        .exclude(order_status="Cancelled")
-        .order_by("-created_at", "-id")
-        .first()
+    saved_addresses = list(
+        SavedAddress.objects.filter(user_id=user_id).order_by("-updated_at", "-id")[: SavedAddress.MAX_PER_USER]
     )
-    if last_order and (last_order.address or "").strip():
-        suggested_address = {
-            "subtitle": "Last delivered location",
-            "company": last_order.company or "",
-            "address": last_order.address,
-            "city": last_order.city or "Ahmedabad",
-            "zipcode": last_order.zipcode or "380009",
-            "country": last_order.country or "India",
-        }
-    else:
-        suggested_address = {
-            "subtitle": "Nearest Express Hub (C.G Road)",
-            "company": "Samudra Complex",
-            "address": "Samudra Complex, C.G Road, Navrangpura",
-            "city": "Ahmedabad",
-            "zipcode": "380009",
-            "country": "India",
-        }
 
     return render(
         request,
@@ -1738,9 +1857,123 @@ def chackout(request):
             "user": user,
             "first_name_prefill": first_name_prefill,
             "last_name_prefill": last_name_prefill,
-            "suggested_address": suggested_address,
+            "saved_addresses": saved_addresses,
+            "saved_addresses_json": [a.to_dict() for a in saved_addresses],
+            "max_saved_addresses": SavedAddress.MAX_PER_USER,
         },
     )
+
+
+@require_POST
+def save_address(request):
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return JsonResponse({"status": "login_required", "error": "Please log in."}, status=401)
+
+    try:
+        payload = json.loads(request.body) if (request.content_type or "").startswith("application/json") else request.POST
+    except (ValueError, TypeError):
+        return JsonResponse({"status": "error", "error": "Invalid request body."}, status=400)
+
+    raw_label = (payload.get("label") or "Home").strip().title()
+    if raw_label not in ("Home", "Office", "Other"):
+        raw_label = "Other"
+
+    address = (payload.get("address") or "").strip()
+    city = (payload.get("city") or "").strip()
+    zipcode = (payload.get("zipcode") or "").strip()
+    country = (payload.get("country") or "India").strip() or "India"
+    company = (payload.get("company") or "").strip()
+    first_name = (payload.get("first_name") or "").strip()
+    last_name = (payload.get("last_name") or "").strip()
+    mobile = (payload.get("mobile") or "").strip()
+    email = (payload.get("email") or "").strip()
+    raw_addr_id = payload.get("address_id")
+    addr_id = _parse_positive_int(raw_addr_id) if raw_addr_id else None
+
+    if not address or not city or not zipcode:
+        return JsonResponse(
+            {"status": "error", "error": "Please enter Street Address, Town/City, and Postcode/Zip first."},
+            status=400,
+        )
+    if mobile and not _is_valid_phone(mobile):
+        return JsonResponse({"status": "error", "error": "Please enter a valid 10-digit mobile number."}, status=400)
+    if email and not _is_valid_email(email):
+        return JsonResponse({"status": "error", "error": "Please enter a valid email address."}, status=400)
+
+    with transaction.atomic():
+        app_user.objects.select_for_update().get(id=user_id)
+        if addr_id:
+            addr_obj = SavedAddress.objects.filter(id=addr_id, user_id=user_id).first()
+            if not addr_obj:
+                return JsonResponse({"status": "error", "error": "Saved address not found."}, status=404)
+            addr_obj.label = raw_label
+            addr_obj.first_name = first_name
+            addr_obj.last_name = last_name
+            addr_obj.company = company
+            addr_obj.address = address
+            addr_obj.city = city
+            addr_obj.zipcode = zipcode
+            addr_obj.country = country
+            addr_obj.mobile = mobile
+            addr_obj.email = email
+            addr_obj.save()
+        else:
+            existing_count = SavedAddress.objects.filter(user_id=user_id).count()
+            if existing_count >= SavedAddress.MAX_PER_USER:
+                return JsonResponse(
+                    {
+                        "status": "limit_reached",
+                        "error": f"You can save up to {SavedAddress.MAX_PER_USER} addresses. Delete or edit an existing address first.",
+                        "max_addresses": SavedAddress.MAX_PER_USER,
+                    },
+                    status=400,
+                )
+            addr_obj = SavedAddress.objects.create(
+                user_id=user_id,
+                label=raw_label,
+                first_name=first_name,
+                last_name=last_name,
+                company=company,
+                address=address,
+                city=city,
+                zipcode=zipcode,
+                country=country,
+                mobile=mobile,
+                email=email,
+            )
+
+    all_addrs = list(
+        SavedAddress.objects.filter(user_id=user_id).order_by("-updated_at", "-id")[: SavedAddress.MAX_PER_USER]
+    )
+    return JsonResponse({
+        "status": "saved",
+        "address": addr_obj.to_dict(),
+        "addresses": [a.to_dict() for a in all_addrs],
+        "count": len(all_addrs),
+        "max_addresses": SavedAddress.MAX_PER_USER,
+    })
+
+
+@require_POST
+def delete_address(request, address_id):
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return JsonResponse({"status": "login_required", "error": "Please log in."}, status=401)
+
+    deleted_count, _ = SavedAddress.objects.filter(id=address_id, user_id=user_id).delete()
+    if not deleted_count:
+        return JsonResponse({"status": "error", "error": "Address not found."}, status=404)
+
+    all_addrs = list(
+        SavedAddress.objects.filter(user_id=user_id).order_by("-updated_at", "-id")[: SavedAddress.MAX_PER_USER]
+    )
+    return JsonResponse({
+        "status": "deleted",
+        "addresses": [a.to_dict() for a in all_addrs],
+        "count": len(all_addrs),
+        "max_addresses": SavedAddress.MAX_PER_USER,
+    })
 
 
 @require_POST
@@ -2054,6 +2287,32 @@ def place_order(request):
             if payable_amount <= 0 or effective_method == "COD":
                 schedule_powerbi_order_event(order.id, "ORDER_PLACED")
 
+            # Optional: save checkout address into user's SavedAddress book (strict max 4, never blocks order)
+            if request.POST.get("save_address_on_order") in ("1", "true", "on", "yes"):
+                save_label = (request.POST.get("save_address_label") or "Home").strip().title()
+                if save_label not in ("Home", "Office", "Other"):
+                    save_label = "Other"
+                already_saved = SavedAddress.objects.filter(
+                    user_id=user_id,
+                    address__iexact=address,
+                    city__iexact=city,
+                    zipcode__iexact=zipcode,
+                ).exists()
+                if not already_saved and SavedAddress.objects.filter(user_id=user_id).count() < SavedAddress.MAX_PER_USER:
+                    SavedAddress.objects.create(
+                        user_id=user_id,
+                        label=save_label,
+                        first_name=first_name,
+                        last_name=last_name,
+                        company=company,
+                        address=address,
+                        city=city,
+                        zipcode=zipcode,
+                        country=country,
+                        mobile=mobile,
+                        email=email,
+                    )
+
             return {
                 "created": True,
                 "order": order,
@@ -2088,6 +2347,7 @@ def place_order(request):
 
     if payable_amount <= 0 or effective_method == "COD" or order.payment_status in ("COD", "Paid"):
         _clear_user_cart(request, user_id)
+        _bump_catalog_cache()
         if outcome["created"]:
             if effective_method == "Wallet":
                 msg = f"Order #{order.id} paid via Fruitables Wallet!"

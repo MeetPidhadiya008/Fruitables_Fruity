@@ -225,3 +225,22 @@ button[type="submit"]:hover {
 .back-home-link:hover {
     color: #132a1c;
 }
+
+@media (max-width: 767.98px) {
+    .auth-bg-orb {
+        filter: none;
+        opacity: 0.25;
+    }
+    .form-box {
+        backdrop-filter: none;
+        padding: 28px 22px;
+        border-radius: 22px;
+    }
+    input {
+        font-size: 16px;
+    }
+    button[type="submit"],
+    a {
+        touch-action: manipulation;
+    }
+}
