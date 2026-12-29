@@ -280,7 +280,9 @@
                                 <tbody id="checkout-items-tbody">
                                     {% if cart_items %}
                                     {% for item in cart_items %}
-                                    <tr data-chk-row="{{ item.cart_item_id }}">
+                                    <tr data-chk-row="{{ item.cart_item_id }}"
+                                        data-product-id="{{ item.id }}"
+                                        data-variant-label="{{ item.variant_label }}">
                                         <td>
                                             <div class="d-flex align-items-center gap-2">
                                                 <img src="{{ item.image }}" class="rounded-3 shadow-sm flex-shrink-0"
@@ -431,51 +433,42 @@
     var currentTip = 0;
     var isCartEmpty = {% if not cart_items %}true{% else %}false{% endif %};
     var maxSavedAddresses = parseInt("{{ max_saved_addresses|default:4 }}", 10) || 4;
-    var chkOpQueues = {};
-    var chkPendingCounts = {};
-
-    function enqueueChkOp(key, fn) {
-        chkPendingCounts[key] = (chkPendingCounts[key] || 0) + 1;
-        var prev = chkOpQueues[key] || Promise.resolve();
-        var next = prev.then(fn, fn).finally(function() {
-            chkPendingCounts[key] = Math.max(0, (chkPendingCounts[key] || 1) - 1);
-            if (chkPendingCounts[key] === 0) delete chkOpQueues[key];
-        });
-        chkOpQueues[key] = next;
-        return next;
-    }
 
     function parseRupee(txt) {
         var n = parseFloat(String(txt || "").replace(/[^0-9.\-]/g, ""));
         return isNaN(n) ? 0 : n;
     }
 
-    function optimisticCheckoutTotals(deltaSubtotal, deltaQty) {
+    function recalcCheckoutTotalsFromRows() {
+        var nextSub = 0;
+        var nextCount = 0;
+        document.querySelectorAll("tr[data-chk-row]").forEach(function(r) {
+            if (r.style.display === "none") return;
+            var q = parseInt((r.querySelector(".chk-item-qty") || {}).textContent || "0", 10) || 0;
+            var p = parseRupee((r.querySelector(".chk-item-price") || {}).textContent);
+            if (q > 0) {
+                nextCount += q;
+                nextSub += p * q;
+            }
+        });
+        nextSub = Math.round(nextSub * 100) / 100;
+        var nextShip = (nextSub > 0 && nextSub < 500) ? 50 : 0;
+        var discRow = document.getElementById("summary-discount-row");
+        var discAmtEl = document.getElementById("summary-discount");
+        var discVal = (discRow && !discRow.classList.contains("d-none") && discAmtEl) ? parseRupee(discAmtEl.textContent) : 0;
+        isCartEmpty = nextSub <= 0;
+        if (isCartEmpty) discVal = 0;
+        baseTotal = Math.max(0, Math.round((nextSub + nextShip - discVal) * 100) / 100);
         var subEl = document.getElementById("summary-subtotal");
         var shipEl = document.getElementById("summary-shipping");
-        var discAmtEl = document.getElementById("summary-discount");
-        var discRow = document.getElementById("summary-discount-row");
-        var curSub = parseRupee(subEl ? subEl.textContent : "0");
-        var nextSub = Math.max(0, Math.round((curSub + deltaSubtotal) * 100) / 100);
-        var nextShip = (nextSub > 0 && nextSub < 500) ? 50 : 0;
-        var discVal = (discRow && !discRow.classList.contains("d-none") && discAmtEl) ? parseRupee(discAmtEl.textContent) : 0;
-        if (nextSub <= 0) {
-            isCartEmpty = true;
-            discVal = 0;
-        } else {
-            isCartEmpty = false;
-        }
-        baseTotal = Math.max(0, Math.round((nextSub + nextShip - discVal) * 100) / 100);
         if (subEl) subEl.textContent = "₹" + nextSub;
         if (shipEl) {
             shipEl.innerHTML = (nextShip === 0 && nextSub > 0)
                 ? '<span class="text-success fw-bold">FREE</span>'
                 : "₹" + nextShip;
         }
-        var badgeEl = document.getElementById("nav-cart-badge");
-        if (badgeEl && typeof updateNavbarCartCount === "function") {
-            var curBadge = parseInt(badgeEl.textContent || "0", 10) || 0;
-            updateNavbarCartCount(Math.max(0, curBadge + deltaQty));
+        if (typeof updateNavbarCartCount === "function") {
+            updateNavbarCartCount(nextCount);
         }
         recalcSummary();
     }
@@ -618,7 +611,7 @@
         recalcSummary();
     }
 
-    // 0ms optimistic +/- and Remove on Checkout without losing typed billing fields!
+    // 0ms Swiggy/Instamart-style +/- and Remove on Checkout (single coalesced set_qty!)
     document.addEventListener("click", function(e) {
         var qtyBtn = e.target.closest(".chk-qty-ajax");
         if (qtyBtn) {
@@ -634,69 +627,48 @@
             var tEl = row.querySelector(".chk-item-total");
             var unitPrice = parseRupee(pEl ? pEl.textContent : "0");
             var prevQty = parseInt(qEl ? qEl.textContent : "1", 10) || 1;
-            var nextQty = prevQty + delta;
-            if (isInc && nextQty > 25) {
+            if (isInc && prevQty >= 25) {
                 if (typeof showToast === "function") showToast("Maximum 25 units allowed per item.", true);
                 return;
             }
-            var rowHtmlBackup = row.outerHTML;
-            var prevSubText = (document.getElementById("summary-subtotal") || {}).textContent;
-            var prevBadge = parseInt((document.getElementById("nav-cart-badge") || {}).textContent || "0", 10) || 0;
+            var nextQty = Math.max(0, Math.min(25, prevQty + delta));
+            var productId = row.dataset.productId || "";
+            var variantLabel = row.dataset.variantLabel || "";
 
+            if (qEl) qEl.textContent = String(nextQty);
             if (nextQty <= 0) {
-                row.style.opacity = "0.4";
                 row.style.display = "none";
             } else {
-                if (qEl) qEl.textContent = nextQty;
+                row.style.display = "";
                 if (tEl) tEl.textContent = "₹" + (Math.round(unitPrice * nextQty * 100) / 100);
             }
-            optimisticCheckoutTotals(unitPrice * delta, delta);
+            recalcCheckoutTotalsFromRows();
 
-            enqueueChkOp(itemId, function() {
-                return fetch(href, {
-                    method: "POST",
-                    headers: {
-                        "X-Requested-With": "XMLHttpRequest",
-                        "X-CSRFToken": "{{ csrf_token }}"
-                    }
-                })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    if (data.status === "warning" && typeof showToast === "function") {
-                        showToast(data.message, true);
-                    }
+            window.FruitablesCart.setQty({
+                product_id: productId,
+                variant_label: variantLabel,
+                item_id: itemId,
+                quantity: nextQty,
+                includeSummary: true,
+                onSync: function(data, resItem) {
+                    if (window.FruitablesCart.isDirty()) return;
                     var curRow = document.querySelector('tr[data-chk-row="' + itemId + '"]');
-                    if ((chkPendingCounts[itemId] || 0) <= 1) {
-                        if (data.item_removed) {
-                            if (curRow) curRow.remove();
-                        } else if (curRow) {
-                            curRow.style.display = "";
-                            curRow.style.opacity = "";
-                            var pCur = curRow.querySelector(".chk-item-price");
-                            var qCur = curRow.querySelector(".chk-item-qty");
-                            var tCur = curRow.querySelector(".chk-item-total");
-                            if (pCur && data.item_price !== undefined) pCur.textContent = "₹" + data.item_price;
-                            if (qCur) qCur.textContent = data.item_qty;
-                            if (tCur) tCur.textContent = "₹" + data.item_total;
-                        }
-                        applyCheckoutCartUpdate(data);
+                    if (resItem && resItem.item_removed) {
+                        if (curRow) curRow.remove();
+                    } else if (curRow && resItem) {
+                        curRow.style.display = "";
+                        var pCur = curRow.querySelector(".chk-item-price");
+                        var qCur = curRow.querySelector(".chk-item-qty");
+                        var tCur = curRow.querySelector(".chk-item-total");
+                        if (pCur && resItem.item_price !== undefined) pCur.textContent = "₹" + resItem.item_price;
+                        if (qCur) qCur.textContent = String(resItem.item_qty);
+                        if (tCur) tCur.textContent = "₹" + resItem.item_total;
                     }
-                })
-                .catch(function() {
-                    if ((chkPendingCounts[itemId] || 0) <= 1) {
-                        var curRow = document.querySelector('tr[data-chk-row="' + itemId + '"]');
-                        if (curRow) {
-                            curRow.outerHTML = rowHtmlBackup;
-                        } else {
-                            var tbody = document.getElementById("checkout-items-tbody");
-                            if (tbody) tbody.insertAdjacentHTML("beforeend", rowHtmlBackup);
-                        }
-                        if (typeof updateNavbarCartCount === "function") updateNavbarCartCount(prevBadge);
-                        var subEl = document.getElementById("summary-subtotal");
-                        if (subEl && prevSubText) subEl.textContent = prevSubText;
-                        if (typeof showToast === "function") showToast("Could not update quantity. Please retry.", true);
-                    }
-                });
+                    applyCheckoutCartUpdate(data);
+                },
+                onError: function() {
+                    if (typeof showToast === "function") showToast("Could not update quantity. Please retry.", true);
+                }
             });
             return;
         }
@@ -706,33 +678,32 @@
             e.preventDefault();
             var rItemId = remBtn.dataset.itemId || "";
             var rRow = document.querySelector('tr[data-chk-row="' + rItemId + '"]');
-            var rQty = rRow ? (parseInt((rRow.querySelector(".chk-item-qty") || {}).textContent || "1", 10) || 1) : 1;
-            var rTot = rRow ? parseRupee((rRow.querySelector(".chk-item-total") || {}).textContent) : 0;
-            var rBackup = rRow ? rRow.outerHTML : "";
-            var rPrevBadge = parseInt((document.getElementById("nav-cart-badge") || {}).textContent || "0", 10) || 0;
-            if (rRow) rRow.remove();
-            optimisticCheckoutTotals(-rTot, -rQty);
+            if (!rRow) return;
+            var rProductId = rRow.dataset.productId || "";
+            var rVariantLabel = rRow.dataset.variantLabel || "";
+            var rQEl = rRow.querySelector(".chk-item-qty");
+            if (rQEl) rQEl.textContent = "0";
+            rRow.style.display = "none";
+            recalcCheckoutTotalsFromRows();
             if (typeof showToast === "function") showToast("Item removed from cart");
 
-            enqueueChkOp(rItemId, function() {
-                return fetch(remBtn.getAttribute("href"), {
-                    method: "POST",
-                    headers: {
-                        "X-Requested-With": "XMLHttpRequest",
-                        "X-CSRFToken": "{{ csrf_token }}"
+            window.FruitablesCart.setQty({
+                product_id: rProductId,
+                variant_label: rVariantLabel,
+                item_id: rItemId,
+                quantity: 0,
+                includeSummary: true,
+                immediate: true,
+                onSync: function(data) {
+                    var curRow = document.querySelector('tr[data-chk-row="' + rItemId + '"]');
+                    if (curRow) curRow.remove();
+                    if (!window.FruitablesCart.isDirty()) {
+                        applyCheckoutCartUpdate(data);
                     }
-                })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    applyCheckoutCartUpdate(data);
-                })
-                .catch(function() {
-                    var tbody = document.getElementById("checkout-items-tbody");
-                    if (tbody && rBackup) tbody.insertAdjacentHTML("beforeend", rBackup);
-                    optimisticCheckoutTotals(rTot, rQty);
-                    if (typeof updateNavbarCartCount === "function") updateNavbarCartCount(rPrevBadge);
+                },
+                onError: function() {
                     if (typeof showToast === "function") showToast("Could not remove item. Please retry.", true);
-                });
+                }
             });
         }
     });
@@ -1351,7 +1322,12 @@
             });
         }
 
-        submitOrderAttempt(0);
+        var flushReady = (window.FruitablesCart && window.FruitablesCart.isDirty())
+            ? window.FruitablesCart.flushAll()
+            : Promise.resolve();
+        flushReady.finally(function() {
+            submitOrderAttempt(0);
+        });
     });
 })();
 </script>

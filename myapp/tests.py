@@ -1794,8 +1794,8 @@ class FruitablesTests(TestCase):
         self.assertIn("hero-carousel-3d", home_html)
         self.assertIn("hover-drop-badge", home_html)
         self.assertIn("Drop to Basket", home_html)
-        self.assertIn("style.css?v=20261226a", home_html)
-        self.assertIn("main.js?v=20261226a", home_html)
+        self.assertIn("style.css?v=20261229a", home_html)
+        self.assertIn("main.js?v=20261229a", home_html)
         self.assertIn("site-theme-toggle", home_html)
         self.assertIn("fruity-lang-bar", home_html)
         self.assertNotIn("back-to-top", home_html)
@@ -3357,13 +3357,146 @@ class SavedAddressAndInstantCartTests(TestCase):
         home_html = c.get(reverse("index")).content.decode()
         self.assertIn('id="nav-cart-link"', home_html)
         self.assertIn('id="fr-nav-progress"', home_html)
-        self.assertIn("style.css?v=20261226a", home_html)
-        self.assertIn("main.js?v=20261226a", home_html)
+        self.assertIn("style.css?v=20261229a", home_html)
+        self.assertIn("main.js?v=20261229a", home_html)
         collapse_idx = home_html.find('id="navbarCollapse"')
         cart_idx = home_html.find('id="nav-cart-link"')
         self.assertTrue(0 < cart_idx < collapse_idx or collapse_idx < cart_idx)
         # Ensure nav-cart-link is NOT nested inside navbarCollapse
         self.assertNotIn('id="nav-cart-link"', home_html[collapse_idx : home_html.find("</nav>", collapse_idx)])
+
+    def test_swiggy_style_set_cart_qty_single_batch_limits_and_isolation(self):
+        from django.test import Client
+        ca, cb = Client(), Client()
+        self._login_user(ca, self.user_a)
+        self._login_user(cb, self.user_b)
+
+        # Unauthenticated rejected with 401
+        anon = Client().post(
+            reverse("set_cart_qty"),
+            data=json.dumps({"product_id": self.prod.id, "quantity": 5}),
+            content_type="application/json",
+        )
+        self.assertEqual(anon.status_code, 401)
+
+        # Jump straight 0 -> 7 in ONE call (no summary queries)
+        r7 = ca.post(
+            reverse("set_cart_qty"),
+            data=json.dumps({"product_id": self.prod.id, "variant_label": "1kg", "quantity": 7, "key": f"{self.prod.id}__1kg"}),
+            content_type="application/json",
+        )
+        self.assertEqual(r7.status_code, 200, r7.content)
+        b7 = r7.json()
+        self.assertEqual(b7["status"], "updated")
+        self.assertEqual(b7["cart_count"], 7)
+        self.assertEqual(b7["item_qty"], 7)
+        self.assertNotIn("subtotal", b7)
+        item_a_id = b7["item_id"]
+
+        # Jump straight 7 -> 25
+        r25 = ca.post(
+            reverse("set_cart_qty"),
+            data=json.dumps({"product_id": self.prod.id, "variant_label": "1kg", "item_id": item_a_id, "quantity": 25}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(r25["cart_count"], 25)
+        self.assertEqual(r25["item_qty"], 25)
+
+        # Attempt 30 -> clamped cleanly to MAX_PER_ORDER (25) with warning
+        r30 = ca.post(
+            reverse("set_cart_qty"),
+            data=json.dumps({"product_id": self.prod.id, "variant_label": "1kg", "item_id": item_a_id, "quantity": 30}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(r30["status"], "warning")
+        self.assertEqual(r30["item_qty"], 25)
+        self.assertIn("25", r30["message"])
+
+        # Jump straight 25 -> 15 with include_summary=True (simulating 10 rapid minus taps coalesced!)
+        r15 = ca.post(
+            reverse("set_cart_qty"),
+            data=json.dumps({
+                "items": [{"key": f"{self.prod.id}__1kg", "product_id": self.prod.id, "variant_label": "1kg", "item_id": item_a_id, "quantity": 15}],
+                "include_summary": True,
+            }),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(r15["status"], "updated")
+        self.assertEqual(r15["cart_count"], 15)
+        self.assertEqual(r15["item_qty"], 15)
+        self.assertEqual(r15["subtotal"], 1500.0)
+        self.assertEqual(r15["shipping"], 0)
+        self.assertFalse(r15["cod_allowed"])
+
+        # Cross-user isolation: User B cannot overwrite User A's item_id
+        rb = cb.post(
+            reverse("set_cart_qty"),
+            data=json.dumps({"item_id": item_a_id, "quantity": 0}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(rb["cart_count"], 0)
+        self.assertEqual(CartItem.objects.get(id=item_a_id).quantity, 15)
+
+        # Remove item with quantity=0 -> deletes row cleanly
+        r0 = ca.post(
+            reverse("set_cart_qty"),
+            data=json.dumps({"product_id": self.prod.id, "variant_label": "1kg", "item_id": item_a_id, "quantity": 0, "include_summary": True}),
+            content_type="application/json",
+        ).json()
+        self.assertTrue(r0["item_removed"])
+        self.assertEqual(r0["cart_count"], 0)
+        self.assertTrue(r0["empty"])
+
+        # Removing nonexistent item with quantity=0 is a safe no-op
+        r_noop = ca.post(
+            reverse("set_cart_qty"),
+            data=json.dumps({"product_id": self.prod.id, "variant_label": "1kg", "quantity": 0}),
+            content_type="application/json",
+        )
+        self.assertEqual(r_noop.status_code, 200)
+        self.assertEqual(r_noop.json()["cart_count"], 0)
+
+        # Stock clamp check: product with stock_qty=4 clamps request for 10 to 4
+        low_prod = new_products.objects.create(
+            products_name="Limited Berry",
+            products_price=Decimal("50.00"),
+            products_image=_dummy_image("berry_low.gif"),
+            category=self.cat,
+            stock_qty=4,
+        )
+        r_stock = ca.post(
+            reverse("set_cart_qty"),
+            data=json.dumps({"product_id": low_prod.id, "quantity": 10}),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(r_stock["status"], "warning")
+        self.assertEqual(r_stock["item_qty"], 4)
+        self.assertIn("4", r_stock["message"])
+
+        # Cross-variant cap in single batch: 15 + 15 of same product -> 15 + 10 = 25 max!
+        r_batch = ca.post(
+            reverse("set_cart_qty"),
+            data=json.dumps({
+                "items": [
+                    {"key": f"{self.prod.id}__250g", "product_id": self.prod.id, "variant_label": "250g", "quantity": 15},
+                    {"key": f"{self.prod.id}__1kg", "product_id": self.prod.id, "variant_label": "1kg", "quantity": 15},
+                ]
+            }),
+            content_type="application/json",
+        ).json()
+        self.assertEqual(r_batch["status"], "warning")
+        self.assertEqual(r_batch["results"][0]["item_qty"], 15)
+        self.assertEqual(r_batch["results"][1]["item_qty"], 10)
+        self.assertEqual(r_batch["cart_count"], 29)  # 4 berries + 25 mango
+
+        # Ensure index HTML embeds FruitablesCart engine and cache-busted assets
+        html = ca.get(reverse("index")).content.decode()
+        self.assertIn("window.FruitablesCart", html)
+        self.assertIn("/api/cart/set_qty/", html)
+        self.assertIn("style.css?v=20261229a", html)
+        self.assertIn("main.js?v=20261229a", html)
+        self.assertIn("placeholder=\"Search fruits\"", html)
+
 
 
 

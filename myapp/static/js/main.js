@@ -276,8 +276,10 @@
 
     window.pauseVegCarousel = function (cooldownMs) {
         if (!$vegCarousel.length) return;
-        vegPausedForCart = true;
-        $vegCarousel.trigger('stop.owl.autoplay');
+        if (!vegPausedForCart) {
+            vegPausedForCart = true;
+            $vegCarousel.trigger('stop.owl.autoplay');
+        }
         clearTimeout(vegCooldownTimer);
         if (cooldownMs) {
             vegCooldownTimer = setTimeout(function () {
@@ -290,11 +292,15 @@
 
     window.triggerCartMotionPause = function (durationMs) {
         var waitMs = typeof durationMs === "number" ? durationMs : MOTION_IDLE_MS;
-        document.body.classList.add("fruitables-motion-paused");
-        document.querySelectorAll(".product-card-box").forEach(function (card) {
-            card.style.removeProperty("--rx");
-            card.style.removeProperty("--ry");
-        });
+        if (!document.body.classList.contains("fruitables-motion-paused")) {
+            document.body.classList.add("fruitables-motion-paused");
+            if (_isFinePointer) {
+                document.querySelectorAll(".product-card-box").forEach(function (card) {
+                    card.style.removeProperty("--rx");
+                    card.style.removeProperty("--ry");
+                });
+            }
+        }
         clearTimeout(motionIdleTimer);
         motionIdleTimer = setTimeout(function () {
             if (!document.querySelector('[data-in-flight="1"]')) {
@@ -435,15 +441,20 @@
         }
     }
 
+    var _basketPopTimer = null;
     window.launchFruitToBasket = function (triggerEl) {
         var cartLink = document.getElementById("nav-cart-link");
         if (!cartLink || !triggerEl) return;
 
-        // Instant crisp catch bounce on mobile/touch (zero GPU jank!)
+        // Instant zero-reflow catch bounce on mobile/touch (never blocks rapid taps!)
         if (!_isFinePointer || window.innerWidth < 768) {
-            cartLink.classList.remove("basket-catch-pop");
-            void cartLink.offsetWidth;
-            cartLink.classList.add("basket-catch-pop");
+            if (!cartLink.classList.contains("basket-catch-pop")) {
+                cartLink.classList.add("basket-catch-pop");
+            }
+            clearTimeout(_basketPopTimer);
+            _basketPopTimer = setTimeout(function () {
+                cartLink.classList.remove("basket-catch-pop");
+            }, 260);
             return;
         }
 

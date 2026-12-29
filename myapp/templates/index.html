@@ -32,7 +32,7 @@
 
     <!-- Template Stylesheet -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2381c408'/%3E%3Cpath d='M46 18C30 18 18 28 18 44c8 0 18-3 24-11-4 2-10 3-14 2 6-5 12-10 18-17z' fill='%23ffffff'/%3E%3C/svg%3E">
-    <link href="{% static 'css/style.css' %}?v=20261226a" rel="stylesheet">
+    <link href="{% static 'css/style.css' %}?v=20261229a" rel="stylesheet">
     <script>
         (function () {
             try {
@@ -290,7 +290,7 @@
                             </label>
                             <input id="hero-search-input" class="form-control py-2 px-2 flex-grow-1"
                                 type="search" name="q" value="{{ src }}"
-                                placeholder="Search product">
+                                placeholder="Search fruits">
                             <button type="submit"
                                 class="btn btn-primary py-2 px-4 rounded-pill text-white fw-bold flex-shrink-0">Search</button>
                         </form>
@@ -823,7 +823,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/OwlCarousel2/2.3.4/owl.carousel.min.js"></script>
 
     <!-- Template Javascript -->
-    <script src="{% static 'js/main.js' %}?v=20261226a"></script>
+    <script src="{% static 'js/main.js' %}?v=20261229a"></script>
 
     <!-- Toast notification container -->
     <div id="fruitables-toast"
@@ -858,47 +858,58 @@
             return null;
         };
 
+        function _applySlotState(slot) {
+            var productId = slot.dataset.productId;
+            var card = slot.closest(".product-card-box");
+            var activePill = card ? card.querySelector(".variant-pill-btn.active") : null;
+            var variantLabel = slot.dataset.activeVariant
+                || (activePill ? activePill.dataset.variantLabel : "")
+                || slot.dataset.defaultVariant
+                || "";
+            if (activePill && activePill.dataset.variantLabel) {
+                variantLabel = activePill.dataset.variantLabel;
+                slot.dataset.activeVariant = variantLabel;
+            }
+            var entry = window.getCartEntryForProduct(productId, variantLabel);
+            var addBtn = slot.querySelector(".add-to-cart-btn");
+            var stepper = slot.querySelector(".cart-qty-stepper");
+            var qtySpan = stepper ? stepper.querySelector(".stepper-qty") : null;
+
+            if (addBtn && variantLabel) {
+                addBtn.dataset.variantLabel = variantLabel;
+            }
+
+            if (entry && entry.quantity > 0) {
+                if (addBtn) addBtn.classList.add("d-none");
+                if (stepper) {
+                    stepper.classList.remove("d-none");
+                    stepper.classList.add("d-inline-flex");
+                }
+                if (qtySpan) qtySpan.textContent = String(entry.quantity);
+                if (entry.item_id) slot.dataset.itemId = entry.item_id;
+                if (entry.variant_label) slot.dataset.activeVariant = entry.variant_label;
+            } else {
+                if (addBtn) addBtn.classList.remove("d-none");
+                if (stepper) {
+                    stepper.classList.add("d-none");
+                    stepper.classList.remove("d-inline-flex");
+                }
+                delete slot.dataset.itemId;
+            }
+        }
+
+        window.syncProductCartSlots = function (productId) {
+            var selector = productId
+                ? '.cart-action-slot[data-product-id="' + String(productId) + '"]'
+                : ".cart-action-slot";
+            document.querySelectorAll(selector).forEach(_applySlotState);
+            if (!productId || document.getElementById("detail-cart-stepper")) {
+                document.dispatchEvent(new CustomEvent("fruitables:cart-map-updated", { detail: { cart_map: window.FRUITABLES_CART_MAP, product_id: productId || null } }));
+            }
+        };
+
         window.syncCartSteppers = function () {
-            document.querySelectorAll(".cart-action-slot").forEach(function (slot) {
-                var productId = slot.dataset.productId;
-                var card = slot.closest(".product-card-box");
-                var activePill = card ? card.querySelector(".variant-pill-btn.active") : null;
-                var variantLabel = slot.dataset.activeVariant
-                    || (activePill ? activePill.dataset.variantLabel : "")
-                    || slot.dataset.defaultVariant
-                    || "";
-                if (activePill && activePill.dataset.variantLabel) {
-                    variantLabel = activePill.dataset.variantLabel;
-                    slot.dataset.activeVariant = variantLabel;
-                }
-                var entry = window.getCartEntryForProduct(productId, variantLabel);
-                var addBtn = slot.querySelector(".add-to-cart-btn");
-                var stepper = slot.querySelector(".cart-qty-stepper");
-                var qtySpan = stepper ? stepper.querySelector(".stepper-qty") : null;
-
-                if (addBtn && variantLabel) {
-                    addBtn.dataset.variantLabel = variantLabel;
-                }
-
-                if (entry && entry.quantity > 0) {
-                    if (addBtn) addBtn.classList.add("d-none");
-                    if (stepper) {
-                        stepper.classList.remove("d-none");
-                        stepper.classList.add("d-inline-flex");
-                    }
-                    if (qtySpan) qtySpan.textContent = entry.quantity;
-                    slot.dataset.itemId = entry.item_id || "";
-                    if (entry.variant_label) slot.dataset.activeVariant = entry.variant_label;
-                } else {
-                    if (addBtn) addBtn.classList.remove("d-none");
-                    if (stepper) {
-                        stepper.classList.add("d-none");
-                        stepper.classList.remove("d-inline-flex");
-                    }
-                    delete slot.dataset.itemId;
-                }
-            });
-            document.dispatchEvent(new CustomEvent("fruitables:cart-map-updated", { detail: { cart_map: window.FRUITABLES_CART_MAP } }));
+            window.syncProductCartSlots(null);
         };
 
         function showToast(msg, isError) {
@@ -910,18 +921,15 @@
             clearTimeout(window._toastTimer);
             window._toastTimer = setTimeout(function () {
                 toast.classList.add("d-none");
-            }, 2500);
+            }, 2200);
         }
 
         function updateNavbarCartCount(count) {
             var badge = document.getElementById("nav-cart-badge");
             if (!badge) return;
-            badge.textContent = count;
-            if (count > 0) {
-                badge.classList.remove("d-none");
-            } else {
-                badge.classList.add("d-none");
-            }
+            var n = Math.max(0, parseInt(count, 10) || 0);
+            badge.textContent = String(n);
+            badge.classList.toggle("d-none", !(n > 0));
         }
 
         function getLocalCartTotal() {
@@ -935,21 +943,272 @@
         }
 
         window.IS_USER_LOGGED_IN = {% if request.session.user_id %}true{% else %}false{% endif %};
-        window._fruitablesCartQueues = window._fruitablesCartQueues || {};
-        window._fruitablesCartPending = window._fruitablesCartPending || {};
 
-        window.enqueueCartOp = function (key, taskFn) {
-            window._fruitablesCartPending[key] = (window._fruitablesCartPending[key] || 0) + 1;
-            var prev = window._fruitablesCartQueues[key] || Promise.resolve();
-            var next = prev.then(taskFn, taskFn).finally(function () {
-                window._fruitablesCartPending[key] = Math.max(0, (window._fruitablesCartPending[key] || 1) - 1);
+        // =========================================================================
+        // Swiggy / Instamart-Grade Instant Cart Sync Engine
+        // - 0ms in-place DOM updates on every single tap (never queues UI ticks!)
+        // - Coalesces rapid bursts (e.g. +7 or -10) into ONE POST /api/cart/set_qty/
+        // - Monotonic sequence guard ignores stale server responses (zero jump-back!)
+        // - Auto-flushes dirty items on tab hide, pagehide, Cart/Checkout navigation
+        // =========================================================================
+        window.FruitablesCart = (function () {
+            var DEBOUNCE_MS = 140;
+            var keySeq = {};       // key -> latest monotonic user edit sequence
+            var dirtyOps = {};     // key -> { key, product_id, variant_id, variant_label, item_id, quantity, seq, includeSummary, onSync, onError, reloadOnAdd }
+            var timers = {};       // key -> debounce timer id
+            var inFlight = {};     // key -> true while a sync request covering key is active
+            var flushPromise = null;
+
+            function makeKey(productId, variantLabel) {
+                return String(productId || "") + "__" + String(variantLabel || "").trim().toLowerCase();
+            }
+
+            function isDirty() {
+                return Object.keys(dirtyOps).length > 0 || Object.keys(inFlight).length > 0;
+            }
+
+            function applyLocalQty(op) {
+                window.FRUITABLES_CART_MAP = window.FRUITABLES_CART_MAP || {};
+                var cur = window.FRUITABLES_CART_MAP[op.key];
+                if (op.quantity <= 0) {
+                    delete window.FRUITABLES_CART_MAP[op.key];
+                } else {
+                    window.FRUITABLES_CART_MAP[op.key] = {
+                        item_id: op.item_id || (cur ? cur.item_id : null),
+                        product_id: parseInt(op.product_id, 10) || (cur ? cur.product_id : 0),
+                        variant_label: op.variant_label || (cur ? cur.variant_label : ""),
+                        quantity: op.quantity
+                    };
+                }
+                updateNavbarCartCount(getLocalCartTotal());
+                if (op.product_id) {
+                    window.syncProductCartSlots(op.product_id);
+                }
+            }
+
+            function sendBatch(opsList, options) {
+                if (!opsList.length) return Promise.resolve(null);
+                options = options || {};
+                var includeSummary = Boolean(options.includeSummary || opsList.some(function (o) { return o.includeSummary; }));
+                var sentSeqs = {};
+                var payloadItems = opsList.map(function (o) {
+                    sentSeqs[o.key] = o.seq;
+                    inFlight[o.key] = true;
+                    return {
+                        key: o.key,
+                        product_id: o.product_id ? parseInt(o.product_id, 10) : null,
+                        item_id: o.item_id ? parseInt(o.item_id, 10) : null,
+                        variant_id: o.variant_id || null,
+                        variant_label: o.variant_label || "",
+                        quantity: o.quantity
+                    };
+                });
+
+                var fetchOpts = {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": getCookie("csrftoken"),
+                        "X-Requested-With": "XMLHttpRequest"
+                    },
+                    body: JSON.stringify({
+                        items: payloadItems,
+                        include_summary: includeSummary
+                    }),
+                    keepalive: Boolean(options.keepalive)
+                };
+
+                return fetch("/api/cart/set_qty/", fetchOpts)
+                    .then(function (res) {
+                        if (res.status === 401) {
+                            window.location.href = "/login";
+                            return null;
+                        }
+                        return res.json().then(function (d) { return { ok: res.ok, status: res.status, data: d }; });
+                    })
+                    .then(function (result) {
+                        if (!result) return null;
+                        var data = result.data || {};
+                        if (data.status === "login_required") {
+                            window.location.href = "/login";
+                            return null;
+                        }
+                        if (!result.ok) {
+                            throw new Error(data.message || "Cart sync failed");
+                        }
+
+                        var resultsByKey = {};
+                        (data.results || []).forEach(function (r) {
+                            if (r && r.key) resultsByKey[r.key] = r;
+                        });
+
+                        var anyStale = false;
+                        opsList.forEach(function (o) {
+                            delete inFlight[o.key];
+                            var r = resultsByKey[o.key];
+                            // Always capture assigned DB item_id immediately if entry still exists
+                            if (r && r.item_id && !r.item_removed && window.FRUITABLES_CART_MAP[o.key]) {
+                                window.FRUITABLES_CART_MAP[o.key].item_id = r.item_id;
+                            }
+                            if (r && r.item_id && !r.item_removed && dirtyOps[o.key]) {
+                                dirtyOps[o.key].item_id = r.item_id;
+                            }
+
+                            if ((keySeq[o.key] || 0) > sentSeqs[o.key]) {
+                                // User tapped again while request was in flight! Ignore stale qty.
+                                anyStale = true;
+                            } else if (r && r.warning) {
+                                // Server clamped qty (max 25 or low stock) — show warning and reconcile
+                                showToast(r.warning, true);
+                            }
+                        });
+
+                        if (!anyStale && !isDirty()) {
+                            if (data.cart_map) window.FRUITABLES_CART_MAP = data.cart_map;
+                            if (typeof data.cart_count === "number") updateNavbarCartCount(data.cart_count);
+                            var touchedPids = {};
+                            opsList.forEach(function (o) {
+                                if (o.product_id && !touchedPids[o.product_id]) {
+                                    touchedPids[o.product_id] = true;
+                                    window.syncProductCartSlots(o.product_id);
+                                }
+                            });
+                            document.dispatchEvent(new CustomEvent("fruitables:cart-synced", { detail: { data: data, ops: opsList } }));
+                        }
+
+                        opsList.forEach(function (o) {
+                            if ((keySeq[o.key] || 0) === sentSeqs[o.key]) {
+                                if (typeof o.onSync === "function") o.onSync(data, resultsByKey[o.key] || null);
+                                if (o.reloadOnAdd) window.location.reload();
+                            } else if (dirtyOps[o.key] && !timers[o.key]) {
+                                // Immediately fire 1 follow-up sync with newest desired qty
+                                flushKey(o.key);
+                            }
+                        });
+                        return data;
+                    })
+                    .catch(function () {
+                        opsList.forEach(function (o) {
+                            delete inFlight[o.key];
+                            if ((keySeq[o.key] || 0) === sentSeqs[o.key]) {
+                                if (typeof o.onError === "function") {
+                                    o.onError(o);
+                                } else {
+                                    showToast("Network issue — could not save cart qty. Tap again to retry.", true);
+                                }
+                            } else if (dirtyOps[o.key] && !timers[o.key]) {
+                                flushKey(o.key);
+                            }
+                        });
+                        return null;
+                    });
+            }
+
+            function flushKey(key) {
+                clearTimeout(timers[key]);
+                delete timers[key];
+                if (inFlight[key]) return Promise.resolve(null);
+                var op = dirtyOps[key];
+                if (!op) return Promise.resolve(null);
+                delete dirtyOps[key];
+                return sendBatch([op], { includeSummary: op.includeSummary });
+            }
+
+            function setQty(opts) {
+                var key = opts.key || makeKey(opts.product_id, opts.variant_label);
+                var nextSeq = (keySeq[key] || 0) + 1;
+                keySeq[key] = nextSeq;
+
+                var existing = window.FRUITABLES_CART_MAP[key];
+                var prevDirty = dirtyOps[key];
+                var qty = Math.max(0, Math.min(25, parseInt(opts.quantity, 10) || 0));
+                var op = {
+                    key: key,
+                    product_id: String(opts.product_id || (existing && existing.product_id) || ""),
+                    variant_id: opts.variant_id || (prevDirty && prevDirty.variant_id) || null,
+                    variant_label: String(opts.variant_label !== undefined ? opts.variant_label : ((existing && existing.variant_label) || "")).trim(),
+                    item_id: opts.item_id || (existing && existing.item_id) || (prevDirty && prevDirty.item_id) || null,
+                    quantity: qty,
+                    seq: nextSeq,
+                    includeSummary: Boolean(opts.includeSummary || (prevDirty && prevDirty.includeSummary)),
+                    onSync: opts.onSync || (prevDirty && prevDirty.onSync) || null,
+                    onError: opts.onError || (prevDirty && prevDirty.onError) || null,
+                    reloadOnAdd: Boolean(opts.reloadOnAdd || (prevDirty && prevDirty.reloadOnAdd))
+                };
+
+                if (!opts.skipLocalUpdate) {
+                    applyLocalQty(op);
+                }
+
+                dirtyOps[key] = op;
+                clearTimeout(timers[key]);
+                if (opts.immediate) {
+                    return flushKey(key);
+                }
+                timers[key] = setTimeout(function () {
+                    flushKey(key);
+                }, DEBOUNCE_MS);
+                return null;
+            }
+
+            function flushAll(options) {
+                options = options || {};
+                Object.keys(timers).forEach(function (k) {
+                    clearTimeout(timers[k]);
+                    delete timers[k];
+                });
+                var keys = Object.keys(dirtyOps);
+                if (!keys.length) {
+                    return flushPromise || Promise.resolve(null);
+                }
+                var batch = [];
+                keys.forEach(function (k) {
+                    if (!inFlight[k]) {
+                        batch.push(dirtyOps[k]);
+                        delete dirtyOps[k];
+                    }
+                });
+                if (!batch.length) {
+                    return flushPromise || Promise.resolve(null);
+                }
+                flushPromise = sendBatch(batch, options).finally(function () {
+                    flushPromise = null;
+                    if (Object.keys(dirtyOps).length > 0 && !options.keepalive) {
+                        // Flush any taps that arrived while the batch was in flight
+                        var remaining = Object.keys(dirtyOps).filter(function (k) { return !inFlight[k]; });
+                        if (remaining.length) flushAll(options);
+                    }
+                });
+                return flushPromise;
+            }
+
+            window.addEventListener("pagehide", function () {
+                if (Object.keys(dirtyOps).length > 0) flushAll({ keepalive: true });
             });
-            window._fruitablesCartQueues[key] = next;
-            return next;
-        };
+            document.addEventListener("visibilitychange", function () {
+                if (document.visibilityState === "hidden" && Object.keys(dirtyOps).length > 0) {
+                    flushAll({ keepalive: true });
+                }
+            });
 
+            return {
+                makeKey: makeKey,
+                setQty: setQty,
+                flushAll: flushAll,
+                flushKey: flushKey,
+                isDirty: isDirty,
+                hasPendingForKey: function (key) {
+                    return Boolean(dirtyOps[key] || inFlight[key]);
+                }
+            };
+        })();
+
+        // Backwards-compatible shims for any external script references
+        window.enqueueCartOp = function (key, taskFn) {
+            return Promise.resolve().then(taskFn);
+        };
         window.hasPendingCartOp = function (key) {
-            return (window._fruitablesCartPending[key] || 0) > 0;
+            return window.FruitablesCart.hasPendingForKey(key);
         };
 
         function updateNavbarWishlistCount(count) {
@@ -1049,6 +1308,21 @@
                     var inst = window.bootstrap.Collapse.getInstance(collapseEl);
                     if (inst) inst.hide();
                 }
+                if (window.FruitablesCart && window.FruitablesCart.isDirty()) {
+                    var pathLower = (a.pathname || "").toLowerCase();
+                    if (pathLower.indexOf("/cart") === 0 || pathLower.indexOf("/chackout") === 0 || pathLower.indexOf("/checkout") === 0) {
+                        e.preventDefault();
+                        var dest = a.href;
+                        Promise.race([
+                            window.FruitablesCart.flushAll(),
+                            new Promise(function (resolve) { setTimeout(resolve, 1200); })
+                        ]).finally(function () {
+                            window.location.href = dest;
+                        });
+                    } else {
+                        window.FruitablesCart.flushAll({ keepalive: true });
+                    }
+                }
             });
         })();
 
@@ -1085,7 +1359,7 @@
                 window.syncCartSteppers();
             });
 
-            // INSTANT 0ms OPTIMISTIC ADD TO CART (queued per product+variant so rapid taps never race!)
+            // INSTANT 0ms SWIGGY/INSTAMART-STYLE ADD TO CART (coalesced into 1 set_qty request!)
             document.addEventListener("click", function(e) {
                 var btn = e.target.closest(".add-to-cart-btn");
                 if (!btn) return;
@@ -1098,94 +1372,41 @@
                 if (!productId) return;
                 var slot = btn.closest(".cart-action-slot");
                 var vLbl = ((slot && slot.dataset.activeVariant) || btn.dataset.variantLabel || "").trim();
-                var key = productId + "__" + vLbl.toLowerCase();
-                var payload = { product_id: productId };
-                if (btn.dataset.variantId) payload.variant_id = btn.dataset.variantId;
-                if (vLbl) payload.variant_label = vLbl;
-
-                // Snapshot for rollback on error
-                var prevMap = JSON.parse(JSON.stringify(window.FRUITABLES_CART_MAP || {}));
-                var prevBadge = parseInt((document.getElementById("nav-cart-badge") || {}).textContent || "0", 10) || 0;
-
-                // 0ms immediate UI update!
+                var key = window.FruitablesCart.makeKey(productId, vLbl);
                 var curEntry = window.FRUITABLES_CART_MAP[key];
-                var nextQty = (curEntry ? curEntry.quantity : 0) + 1;
-                window.FRUITABLES_CART_MAP[key] = {
-                    item_id: curEntry ? curEntry.item_id : null,
-                    product_id: parseInt(productId, 10),
-                    variant_label: vLbl,
-                    quantity: nextQty
-                };
-                updateNavbarCartCount(getLocalCartTotal());
-                window.syncCartSteppers();
-                showToast("Added " + (vLbl ? "(" + vLbl + ") " : "") + "to cart!");
-                document.dispatchEvent(new CustomEvent("fruitables:cart-added", { detail: { button: btn, data: { product_id: productId, variant_label: vLbl, optimistic: true } } }));
-
-                if (typeof window.triggerCartMotionPause === "function") {
-                    window.triggerCartMotionPause(4500);
+                var curQty = curEntry ? (parseInt(curEntry.quantity, 10) || 0) : 0;
+                if (curQty >= 25) {
+                    showToast("Maximum 25 units allowed per order.", true);
+                    return;
                 }
+                var nextQty = curQty + 1;
                 var inVegCarousel = Boolean(btn.closest(".vegetable-carousel"));
-                if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
-                    window.setVegCarouselBusy(true);
-                }
+                var onCartPage = Boolean(btn.dataset.cartRefresh === "1" || btn.closest("#frequently-bought-section"));
 
-                window.enqueueCartOp(key, function () {
-                    return fetch("/add_to_cart/", {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                            "X-CSRFToken": getCookie("csrftoken")
-                        },
-                        body: JSON.stringify(payload)
-                    })
-                    .then(function (res) {
-                        return res.json().then(function (d) { return { status: res.status, data: d }; });
-                    })
-                    .then(function (result) {
-                        var data = result.data || {};
-                        if (result.status === 401 || data.status === "login_required") {
-                            window.location.href = "/login";
-                            return;
-                        }
-                        if (data.status === "out_of_stock" || data.status === "error") {
-                            window.FRUITABLES_CART_MAP = prevMap;
-                            updateNavbarCartCount(prevBadge);
-                            window.syncCartSteppers();
-                            showToast(data.message || "Out of stock!", true);
-                            return;
-                        }
-                        if (data.status === "added") {
-                            // Always capture real item_id immediately so subsequent queued +/- have it
-                            if (window.FRUITABLES_CART_MAP[key] && data.item_id) {
-                                window.FRUITABLES_CART_MAP[key].item_id = data.item_id;
-                            }
-                            if ((window._fruitablesCartPending[key] || 0) <= 1) {
-                                if (data.cart_map) window.FRUITABLES_CART_MAP = data.cart_map;
-                                if (typeof data.cart_count === "number") updateNavbarCartCount(data.cart_count);
-                                window.syncCartSteppers();
-                            }
-                            if (btn.dataset.reloadOnAdd === "1") {
-                                window.location.reload();
-                            }
-                        }
-                    })
-                    .catch(function () {
-                        if ((window._fruitablesCartPending[key] || 0) <= 1) {
-                            window.FRUITABLES_CART_MAP = prevMap;
-                            updateNavbarCartCount(prevBadge);
-                            window.syncCartSteppers();
-                            showToast("Network error — could not add item.", true);
-                        }
-                    })
-                    .finally(function () {
-                        if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
-                            window.setVegCarouselBusy(false);
-                        }
-                    });
+                window.FruitablesCart.setQty({
+                    key: key,
+                    product_id: productId,
+                    variant_id: btn.dataset.variantId || null,
+                    variant_label: vLbl,
+                    item_id: curEntry ? curEntry.item_id : null,
+                    quantity: nextQty,
+                    includeSummary: onCartPage,
+                    reloadOnAdd: btn.dataset.reloadOnAdd === "1"
                 });
+
+                if (curQty === 0) {
+                    showToast("Added " + (vLbl ? "(" + vLbl + ") " : "") + "to cart!");
+                }
+                document.dispatchEvent(new CustomEvent("fruitables:cart-added", { detail: { button: btn, data: { product_id: productId, variant_label: vLbl, optimistic: true, qty: nextQty } } }));
+                if (typeof window.triggerCartMotionPause === "function") {
+                    window.triggerCartMotionPause(4000);
+                }
+                if (inVegCarousel && typeof window.pauseVegCarousel === "function") {
+                    window.pauseVegCarousel(4000);
+                }
             });
 
-            // INSTANT 0ms OPTIMISTIC + / - CART QUANTITY STEPPER (rapid taps queued cleanly!)
+            // INSTANT 0ms SWIGGY/INSTAMART-STYLE + / - CART QUANTITY STEPPER (zero lag, zero replay!)
             document.addEventListener("click", function(e) {
                 var stepBtn = e.target.closest(".stepper-plus, .stepper-minus");
                 if (!stepBtn) return;
@@ -1198,97 +1419,38 @@
                 if (!slot) return;
                 var productId = String(slot.dataset.productId || "");
                 if (!productId) return;
-                var action = stepBtn.classList.contains("stepper-plus") ? "increase" : "decrease";
+                var isPlus = stepBtn.classList.contains("stepper-plus");
                 var variantLabel = (slot.dataset.activeVariant || slot.dataset.defaultVariant || "").trim();
-                var key = productId + "__" + variantLabel.toLowerCase();
-
-                var prevMap = JSON.parse(JSON.stringify(window.FRUITABLES_CART_MAP || {}));
-                var prevBadge = getLocalCartTotal();
+                var key = window.FruitablesCart.makeKey(productId, variantLabel);
                 var curEntry = window.FRUITABLES_CART_MAP[key];
                 var curQty = curEntry ? (parseInt(curEntry.quantity, 10) || 0) : 0;
-                var nextQty = action === "increase" ? curQty + 1 : curQty - 1;
+                var nextQty = isPlus ? curQty + 1 : curQty - 1;
 
-                if (action === "increase" && curQty >= 25) {
+                if (isPlus && curQty >= 25) {
                     showToast("Maximum 25 units allowed per order.", true);
                     return;
                 }
-
-                // 0ms immediate UI update!
-                if (nextQty <= 0) {
-                    delete window.FRUITABLES_CART_MAP[key];
-                } else {
-                    window.FRUITABLES_CART_MAP[key] = {
-                        item_id: (curEntry && curEntry.item_id) || slot.dataset.itemId || null,
-                        product_id: parseInt(productId, 10),
-                        variant_label: variantLabel,
-                        quantity: nextQty
-                    };
+                if (!isPlus && curQty <= 0) {
+                    return;
                 }
-                updateNavbarCartCount(getLocalCartTotal());
-                window.syncCartSteppers();
+
+                var inVegCarousel = Boolean(slot.closest(".vegetable-carousel"));
+                var onCartPage = Boolean(slot.closest("#frequently-bought-section"));
+                window.FruitablesCart.setQty({
+                    key: key,
+                    product_id: productId,
+                    variant_label: variantLabel,
+                    item_id: (curEntry && curEntry.item_id) || slot.dataset.itemId || null,
+                    quantity: Math.max(0, nextQty),
+                    includeSummary: onCartPage
+                });
 
                 if (typeof window.triggerCartMotionPause === "function") {
-                    window.triggerCartMotionPause(4500);
+                    window.triggerCartMotionPause(4000);
                 }
-                var inVegCarousel = Boolean(slot.closest(".vegetable-carousel"));
-                if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
-                    window.setVegCarouselBusy(true);
+                if (inVegCarousel && typeof window.pauseVegCarousel === "function") {
+                    window.pauseVegCarousel(4000);
                 }
-
-                window.enqueueCartOp(key, function () {
-                    var latestEntry = window.FRUITABLES_CART_MAP[key];
-                    var resolvedItemId = (latestEntry && latestEntry.item_id) || slot.dataset.itemId || "";
-                    var fd = new FormData();
-                    if (resolvedItemId) fd.append("item_id", resolvedItemId);
-                    if (variantLabel) fd.append("variant", variantLabel);
-
-                    return fetch("/cart/update/" + productId + "/" + action + "/", {
-                        method: "POST",
-                        headers: {
-                            "X-Requested-With": "XMLHttpRequest",
-                            "X-CSRFToken": getCookie("csrftoken")
-                        },
-                        body: fd
-                    })
-                    .then(function(res) {
-                        if (res.status === 401) {
-                            window.location.href = "/login";
-                            return null;
-                        }
-                        return res.json();
-                    })
-                    .then(function(data) {
-                        if (!data) return;
-                        if (data.status === "login_required") {
-                            window.location.href = "/login";
-                            return;
-                        }
-                        if (data.status === "warning") {
-                            if (data.cart_map) window.FRUITABLES_CART_MAP = data.cart_map;
-                            if (typeof data.cart_count === "number") updateNavbarCartCount(data.cart_count);
-                            window.syncCartSteppers();
-                            showToast(data.message || "Maximum quantity reached.", true);
-                        } else if ((window._fruitablesCartPending[key] || 0) <= 1) {
-                            if (data.cart_map) window.FRUITABLES_CART_MAP = data.cart_map;
-                            if (typeof data.cart_count === "number") updateNavbarCartCount(data.cart_count);
-                            window.syncCartSteppers();
-                        }
-                        document.dispatchEvent(new CustomEvent("fruitables:stepper-updated", { detail: { slot: slot, data: data } }));
-                    })
-                    .catch(function() {
-                        if ((window._fruitablesCartPending[key] || 0) <= 1) {
-                            window.FRUITABLES_CART_MAP = prevMap;
-                            updateNavbarCartCount(prevBadge);
-                            window.syncCartSteppers();
-                            showToast("Unable to update cart right now.", true);
-                        }
-                    })
-                    .finally(function() {
-                        if (inVegCarousel && typeof window.setVegCarouselBusy === "function") {
-                            window.setVegCarouselBusy(false);
-                        }
-                    });
-                });
             });
 
             // HOME PAGE AJAX CATEGORY FILTER (Our All Products - zero page refresh)

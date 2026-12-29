@@ -27,6 +27,7 @@ urlpatterns = [
     path("remove_from_cart/<int:product_id>/", views.remove_from_cart, name="remove_from_cart"),
     path("cart/update/<int:product_id>/<str:action>/", views.update_cart, name="update_cart"),
     path("chackout/update/<int:product_id>/<str:action>/", views.update_cart, name="chackout_update_cart"),
+    path("api/cart/set_qty/", views.set_cart_qty, name="set_cart_qty"),
     path("search/", views.search, name="search"),
     path("place-order/", views.place_order, name="place_order"),
     path("payment_success/", views.payment_success, name="payment_success"),

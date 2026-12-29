@@ -1449,6 +1449,267 @@ def _build_cart_summary_json(request, user_id, extra=None, cart=None, db_items=N
 
 
 @require_POST
+def set_cart_qty(request):
+    """Coalesced Swiggy/Instamart-style cart quantity setter (supports single item or batch items)."""
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return JsonResponse({"status": "login_required"}, status=401)
+
+    try:
+        payload = json.loads(request.body or "{}")
+    except (ValueError, TypeError, AttributeError):
+        return JsonResponse({"status": "error", "message": "Invalid JSON payload."}, status=400)
+
+    raw_items = payload.get("items")
+    if isinstance(raw_items, list):
+        if len(raw_items) > 50:
+            return JsonResponse({"status": "error", "message": "Too many items in one sync batch."}, status=400)
+        entries = raw_items
+    else:
+        entries = [payload]
+
+    include_summary = bool(payload.get("include_summary"))
+
+    parsed_ops = []
+    for raw in entries:
+        if not isinstance(raw, dict):
+            continue
+        pid = _parse_positive_int(raw.get("product_id"))
+        item_id = _parse_positive_int(raw.get("item_id"))
+        if not pid and not item_id:
+            continue
+        try:
+            qty = int(raw.get("quantity", 0))
+        except (ValueError, TypeError):
+            continue
+        qty = max(0, min(qty, 999))
+        parsed_ops.append({
+            "product_id": pid,
+            "item_id": item_id,
+            "variant_id": raw.get("variant_id"),
+            "variant_label": (raw.get("variant_label") or "").strip(),
+            "quantity": qty,
+            "client_key": str(raw.get("key") or ""),
+        })
+
+    if not parsed_ops:
+        return JsonResponse({"status": "error", "message": "No valid cart items provided."}, status=400)
+
+    warnings = []
+    op_results = []
+    with transaction.atomic():
+        app_user.objects.select_for_update().get(id=user_id)
+        cart = Cart.objects.filter(user_id=user_id).first()
+        if cart is None:
+            cart, _ = Cart.objects.get_or_create(user_id=user_id)
+
+        db_items = list(cart.items.select_related("product").prefetch_related("product__variants").all())
+        by_id = {ci.id: ci for ci in db_items}
+
+        # Collect all referenced product IDs and lock products in ascending ID order (deadlock-free)
+        pid_set = set()
+        for op in parsed_ops:
+            if op["product_id"]:
+                pid_set.add(op["product_id"])
+            elif op["item_id"] and op["item_id"] in by_id:
+                pid_set.add(by_id[op["item_id"]].product_id)
+
+        locked_products = {
+            p.id: p
+            for p in new_products.objects.select_for_update()
+            .prefetch_related("variants")
+            .filter(id__in=sorted(pid_set))
+            .order_by("id")
+        } if pid_set else {}
+
+        for op in parsed_ops:
+            cart_item = None
+            if op["item_id"] and op["item_id"] in by_id:
+                cart_item = by_id[op["item_id"]]
+            elif op["product_id"]:
+                vl_low = op["variant_label"].lower()
+                if vl_low:
+                    cart_item = next(
+                        (
+                            ci for ci in db_items
+                            if ci.product_id == op["product_id"]
+                            and (ci.variant_label or "").strip().lower() == vl_low
+                        ),
+                        None,
+                    )
+                else:
+                    cart_item = next((ci for ci in db_items if ci.product_id == op["product_id"]), None)
+
+            prod = locked_products.get(cart_item.product_id if cart_item else op["product_id"])
+            desired_qty = op["quantity"]
+            warn_msg = ""
+
+            if not prod:
+                if desired_qty > 0:
+                    warn_msg = "Product is no longer available."
+                    warnings.append(warn_msg)
+                op_results.append({
+                    "key": op["client_key"],
+                    "product_id": op["product_id"],
+                    "variant_label": op["variant_label"],
+                    "item_id": None,
+                    "item_qty": 0,
+                    "item_price": 0.0,
+                    "item_total": 0.0,
+                    "item_removed": True,
+                    "warning": warn_msg,
+                })
+                continue
+
+            if desired_qty <= 0:
+                resolved_lbl = cart_item.variant_label if cart_item else op["variant_label"]
+                old_id = cart_item.id if cart_item else op["item_id"]
+                if cart_item:
+                    cart_item.delete()
+                    db_items = [ci for ci in db_items if ci.id != cart_item.id]
+                    by_id.pop(cart_item.id, None)
+                op_results.append({
+                    "key": op["client_key"],
+                    "product_id": prod.id,
+                    "variant_label": resolved_lbl,
+                    "item_id": old_id,
+                    "item_qty": 0,
+                    "item_price": 0.0,
+                    "item_total": 0.0,
+                    "item_removed": True,
+                    "warning": "",
+                })
+                continue
+
+            resolved_lbl, live_price = _resolve_variant_and_price(
+                prod,
+                variant_label=(cart_item.variant_label if cart_item else op["variant_label"]),
+                variant_id=op["variant_id"],
+            )
+            if cart_item is None:
+                vl_low = (resolved_lbl or "").strip().lower()
+                cart_item = next(
+                    (
+                        ci for ci in db_items
+                        if ci.product_id == prod.id and (ci.variant_label or "").strip().lower() == vl_low
+                    ),
+                    None,
+                )
+
+            other_variant_qty = sum(
+                ci.quantity for ci in db_items
+                if ci.product_id == prod.id and (cart_item is None or ci.id != cart_item.id)
+            )
+            max_by_order = max(0, new_products.MAX_PER_ORDER - other_variant_qty)
+            max_by_stock = max(0, prod.stock_qty - other_variant_qty)
+            allowed_qty = min(max_by_order, max_by_stock)
+
+            final_qty = desired_qty
+            if prod.stock_qty <= 0:
+                final_qty = 0
+                warn_msg = f"{prod.products_name} is Sold Out!"
+            elif desired_qty > allowed_qty:
+                final_qty = allowed_qty
+                if max_by_stock < max_by_order:
+                    warn_msg = f"Only {allowed_qty} unit(s) of {prod.products_name} available in stock."
+                else:
+                    warn_msg = f"Maximum {new_products.MAX_PER_ORDER} units of {prod.products_name} allowed per order."
+
+            if warn_msg:
+                warnings.append(warn_msg)
+
+            if final_qty <= 0:
+                old_id = cart_item.id if cart_item else None
+                if cart_item:
+                    cart_item.delete()
+                    db_items = [ci for ci in db_items if ci.id != cart_item.id]
+                    by_id.pop(cart_item.id, None)
+                op_results.append({
+                    "key": op["client_key"],
+                    "product_id": prod.id,
+                    "variant_label": resolved_lbl,
+                    "item_id": old_id,
+                    "item_qty": 0,
+                    "item_price": float(live_price),
+                    "item_total": 0.0,
+                    "item_removed": True,
+                    "warning": warn_msg,
+                })
+            elif cart_item is None:
+                cart_item = CartItem.objects.create(
+                    cart=cart,
+                    product=prod,
+                    variant_label=resolved_lbl,
+                    quantity=final_qty,
+                    unit_price=live_price,
+                )
+                cart_item.product = prod
+                db_items.append(cart_item)
+                by_id[cart_item.id] = cart_item
+                unit_p = float(cart_item.effective_price)
+                op_results.append({
+                    "key": op["client_key"],
+                    "product_id": prod.id,
+                    "variant_label": resolved_lbl,
+                    "item_id": cart_item.id,
+                    "item_qty": final_qty,
+                    "item_price": unit_p,
+                    "item_total": round(unit_p * final_qty, 2),
+                    "item_removed": False,
+                    "warning": warn_msg,
+                })
+            else:
+                changed_fields = []
+                if cart_item.quantity != final_qty:
+                    cart_item.quantity = final_qty
+                    changed_fields.append("quantity")
+                if cart_item.unit_price != live_price:
+                    cart_item.unit_price = live_price
+                    changed_fields.append("unit_price")
+                if cart_item.variant_label != resolved_lbl and resolved_lbl:
+                    cart_item.variant_label = resolved_lbl
+                    changed_fields.append("variant_label")
+                if changed_fields:
+                    cart_item.save(update_fields=changed_fields)
+                unit_p = float(cart_item.effective_price)
+                op_results.append({
+                    "key": op["client_key"],
+                    "product_id": prod.id,
+                    "variant_label": cart_item.variant_label or resolved_lbl,
+                    "item_id": cart_item.id,
+                    "item_qty": final_qty,
+                    "item_price": unit_p,
+                    "item_total": round(unit_p * final_qty, 2),
+                    "item_removed": False,
+                    "warning": warn_msg,
+                })
+
+    _sync_session_from_db(request, user_id, cart, db_items=db_items)
+    primary = op_results[-1] if op_results else {}
+    top_warn = warnings[-1] if warnings else ""
+    extra = {
+        "status": "warning" if top_warn else "updated",
+        "message": top_warn,
+        "warnings": warnings,
+        "results": op_results,
+        "product_id": primary.get("product_id"),
+        "variant_label": primary.get("variant_label", ""),
+        "item_id": primary.get("item_id"),
+        "item_qty": primary.get("item_qty", 0),
+        "item_price": primary.get("item_price", 0.0),
+        "item_total": primary.get("item_total", 0.0),
+        "item_removed": primary.get("item_removed", False),
+    }
+
+    if include_summary:
+        return JsonResponse(_build_cart_summary_json(request, user_id, extra, cart=cart, db_items=db_items))
+
+    extra["cart_count"] = sum(ci.quantity for ci in db_items)
+    extra["cart_map"] = _build_cart_map(cart, db_items=db_items)
+    return JsonResponse(extra)
+
+
+@require_POST
 def update_cart(request, product_id, action):
     user_id = request.session.get("user_id")
     if not user_id:
@@ -1456,66 +1717,73 @@ def update_cart(request, product_id, action):
             return JsonResponse({"status": "login_required"}, status=401)
         return redirect("login")
 
-    cart = _get_or_create_user_cart(user_id)
     item_id = request.POST.get("item_id") or request.GET.get("item_id")
     variant_label = (request.POST.get("variant") or request.GET.get("variant") or "").strip()
-
-    db_items = list(cart.items.select_related("product").prefetch_related("product__variants").all())
-    if item_id and str(item_id).isdigit():
-        target_id = int(item_id)
-        cart_item = next((ci for ci in db_items if ci.id == target_id), None)
-    elif variant_label:
-        vl_low = variant_label.lower()
-        cart_item = next(
-            (ci for ci in db_items if ci.product_id == product_id and (ci.variant_label or "").strip().lower() == vl_low),
-            None,
-        )
-    else:
-        cart_item = next((ci for ci in db_items if ci.product_id == product_id), None)
 
     warning_msg = None
     item_removed = False
     item_qty = 0
     item_price = 0.0
     item_total = 0.0
-    target_item_id = cart_item.id if cart_item else None
-    resolved_variant_lbl = cart_item.variant_label if cart_item else variant_label
+    target_item_id = None
+    resolved_variant_lbl = variant_label
 
-    if cart_item:
-        if action == "increase":
-            existing_total = sum(ci.quantity for ci in db_items if ci.product_id == cart_item.product_id)
-            if existing_total + 1 > new_products.MAX_PER_ORDER:
-                warning_msg = f"Maximum {new_products.MAX_PER_ORDER} units of {cart_item.product.products_name} allowed per order."
-                if not _is_ajax(request):
-                    messages.warning(request, warning_msg)
-            elif existing_total + 1 > cart_item.product.stock_qty:
-                warning_msg = f"Requested quantity for {cart_item.product.products_name} is unavailable in stock."
-                if not _is_ajax(request):
-                    messages.warning(request, warning_msg)
-            else:
-                cart_item.quantity = min(new_products.MAX_PER_ORDER, cart_item.quantity + 1)
-                cart_item.save(update_fields=["quantity"])
-        elif action == "decrease":
-            cart_item.quantity -= 1
-            if cart_item.quantity <= 0:
-                cart_item.delete()
-                db_items = [ci for ci in db_items if ci.id != cart_item.id]
-                item_removed = True
-            else:
-                cart_item.save(update_fields=["quantity"])
-
-        if not item_removed:
-            _, live_price = _resolve_variant_and_price(
-                cart_item.product, variant_label=cart_item.variant_label
+    with transaction.atomic():
+        app_user.objects.select_for_update().get(id=user_id)
+        cart = _get_or_create_user_cart(user_id)
+        db_items = list(cart.items.select_related("product").prefetch_related("product__variants").all())
+        if item_id and str(item_id).isdigit():
+            target_id = int(item_id)
+            cart_item = next((ci for ci in db_items if ci.id == target_id), None)
+        elif variant_label:
+            vl_low = variant_label.lower()
+            cart_item = next(
+                (ci for ci in db_items if ci.product_id == product_id and (ci.variant_label or "").strip().lower() == vl_low),
+                None,
             )
-            if cart_item.unit_price != live_price:
-                cart_item.unit_price = live_price
-                cart_item.save(update_fields=["unit_price"])
-            item_qty = cart_item.quantity
-            item_price = float(cart_item.effective_price)
-            item_total = round(item_price * cart_item.quantity, 2)
-    else:
-        item_removed = True
+        else:
+            cart_item = next((ci for ci in db_items if ci.product_id == product_id), None)
+
+        target_item_id = cart_item.id if cart_item else None
+        resolved_variant_lbl = cart_item.variant_label if cart_item else variant_label
+
+        if cart_item:
+            locked_prod = new_products.objects.select_for_update().prefetch_related("variants").get(id=cart_item.product_id)
+            cart_item.product = locked_prod
+            if action == "increase":
+                existing_total = sum(ci.quantity for ci in db_items if ci.product_id == cart_item.product_id)
+                if existing_total + 1 > new_products.MAX_PER_ORDER:
+                    warning_msg = f"Maximum {new_products.MAX_PER_ORDER} units of {locked_prod.products_name} allowed per order."
+                    if not _is_ajax(request):
+                        messages.warning(request, warning_msg)
+                elif existing_total + 1 > locked_prod.stock_qty:
+                    warning_msg = f"Requested quantity for {locked_prod.products_name} is unavailable in stock."
+                    if not _is_ajax(request):
+                        messages.warning(request, warning_msg)
+                else:
+                    cart_item.quantity = min(new_products.MAX_PER_ORDER, cart_item.quantity + 1)
+                    cart_item.save(update_fields=["quantity"])
+            elif action == "decrease":
+                cart_item.quantity -= 1
+                if cart_item.quantity <= 0:
+                    cart_item.delete()
+                    db_items = [ci for ci in db_items if ci.id != cart_item.id]
+                    item_removed = True
+                else:
+                    cart_item.save(update_fields=["quantity"])
+
+            if not item_removed:
+                _, live_price = _resolve_variant_and_price(
+                    locked_prod, variant_label=cart_item.variant_label
+                )
+                if cart_item.unit_price != live_price:
+                    cart_item.unit_price = live_price
+                    cart_item.save(update_fields=["unit_price"])
+                item_qty = cart_item.quantity
+                item_price = float(cart_item.effective_price)
+                item_total = round(item_price * cart_item.quantity, 2)
+        else:
+            item_removed = True
 
     _sync_session_from_db(request, user_id, cart, db_items=db_items)
 

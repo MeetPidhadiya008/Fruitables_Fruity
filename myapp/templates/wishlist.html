@@ -83,6 +83,20 @@ document.addEventListener("click", function(e) {
     var btn = e.target.closest(".remove-wishlist-ajax");
     if (!btn) return;
     e.preventDefault();
+    var row = btn.closest("tr");
+    var tbody = document.getElementById("wishlist-tbody");
+    var rowNext = row ? row.nextSibling : null;
+    var badgeEl = document.getElementById("nav-wishlist-badge");
+    var prevCount = parseInt(badgeEl ? badgeEl.textContent : "0", 10) || 0;
+    if (row) row.remove();
+    if (typeof updateNavbarWishlistCount === "function") {
+        updateNavbarWishlistCount(Math.max(0, prevCount - 1));
+    }
+    if (typeof showToast === "function") showToast("Removed from wishlist");
+    if (tbody && tbody.children.length === 0) {
+        document.getElementById("wishlist-table-wrap").classList.add("d-none");
+        document.getElementById("wishlist-empty-box").classList.remove("d-none");
+    }
     fetch(btn.getAttribute("href"), {
         method: "POST",
         headers: {
@@ -92,19 +106,20 @@ document.addEventListener("click", function(e) {
     })
     .then(function(res) { return res.json(); })
     .then(function(data) {
-        if (data.status === "removed") {
-            var row = btn.closest("tr");
-            if (row) row.remove();
-            if (typeof updateNavbarWishlistCount === "function") {
-                updateNavbarWishlistCount(data.wishlist_count);
-            }
-            if (typeof showToast === "function") showToast("Removed from wishlist");
-            var tbody = document.getElementById("wishlist-tbody");
-            if (tbody && tbody.children.length === 0) {
-                document.getElementById("wishlist-table-wrap").classList.add("d-none");
-                document.getElementById("wishlist-empty-box").classList.remove("d-none");
-            }
+        if (data.status === "removed" && typeof updateNavbarWishlistCount === "function") {
+            updateNavbarWishlistCount(data.wishlist_count);
         }
+    })
+    .catch(function() {
+        if (tbody && row) tbody.insertBefore(row, rowNext);
+        if (tbody && tbody.children.length > 0) {
+            document.getElementById("wishlist-table-wrap").classList.remove("d-none");
+            document.getElementById("wishlist-empty-box").classList.add("d-none");
+        }
+        if (typeof updateNavbarWishlistCount === "function") {
+            updateNavbarWishlistCount(prevCount);
+        }
+        if (typeof showToast === "function") showToast("Could not remove item. Please retry.", true);
     });
 });
 </script>
